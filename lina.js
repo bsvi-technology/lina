@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v143';
+    window.__LINA_VER__ = 'v144';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -599,18 +599,25 @@
         else location.hash = hash;
     }
 
+    var setupWasComplete = null;
+
     function render() {
         applyTheme();
+        /* أول شاشة بعد الإعداد لازم تبدأ من فوق */
+        try {
+            var scNow = setupComplete();
+            if (setupWasComplete === false && scNow) window.__linaTopPending = true;
+            setupWasComplete = scNow;
+        } catch (e) { /* ignore */ }
         /* المسار من غير أي query: #/delete?cancel=... لازم يوصل لصفحة الحذف */
         var path = (location.hash || '#/').replace(/^#/, '').split('?')[0];
         /* شيت مفتوح من شاشة تانية مايفضلش عارض الشاشة الجديدة */
-        if (window.__linaPath !== path) {
+        var entered = window.__linaPath !== path;
+        if (entered) {
             window.__linaPath = path;
             var ovRoot = document.getElementById('overlay-root');
             if (ovRoot) ovRoot.innerHTML = '';
             document.body.classList.remove('has-docbar');
-            /* الشاشة الجديدة تبدأ من فوق: زرار إضافة بند وهيدر القايمة يبانوا من غير تمرير */
-            window.scrollTo(0, 0);
         }
         /* الصفحات القانونية بتتفتح من غير حساب: لازم تقدر تقرا الخصوصية والشروط قبل ما تعمل حساب */
         /* لوحة المالك كمان مسار مفتوح من غير جلسة مستخدم: هي بتعمل بوابة لوحدها */
@@ -692,6 +699,11 @@
         app.appendChild(foot);
         if (path !== '/start' && (gateSess || !isLegal)) app.appendChild(nav);
         syncInstallFab(app);
+        /* الشاشة الجديدة تبدأ من فوق: هيدر القايمة وزرار إضافة بند يبانوا من غير تمرير */
+        if (entered || window.__linaTopPending) {
+            window.__linaTopPending = false;
+            try { window.scrollTo(0, 0); } catch (e) {}
+        }
     }
 
     window.addEventListener('hashchange', render);
