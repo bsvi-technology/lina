@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v133';
+    window.__LINA_VER__ = 'v134';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -7295,19 +7295,25 @@
             return n;
         };
         if (kind === 'bride') {
-            el('path', { d: 'M60 18c-16 0-27 12-27 29 0 9 3 16 8 21l-6 6c-9 9-14 22-15 46h80c-1-24-6-37-15-46l-6-6c5-5 8-12 8-21 0-17-11-29-27-29z', fill: '#f7c9d9' });
-            el('path', { d: 'M60 24c-13 0-22 10-22 24 0 8 3 14 7 18l-4 5c-8 8-12 20-13 40h64c-1-20-5-32-13-40l-4-5c4-4 7-10 7-18 0-14-9-24-22-24z', fill: '#ffffff' });
-            el('circle', { cx: '60', cy: '52', r: '13', fill: '#f2b6c9' });
-            el('path', { d: 'M46 52c0-8 6-14 14-14s14 6 14 14c0 3-1 5-2 7-2-6-6-9-12-9s-10 3-12 9c-1-2-2-4-2-7z', fill: '#c98aa1' });
-            el('path', { d: 'M60 66c-6 0-10 4-10 9s4 9 10 9 10-4 10-9-4-9-10-9z', fill: '#fbe3ec' });
+            /* العروسة: طرحه وردي فاتح وفستان أبيض */
+            el('path', { d: 'M60 16c-19 0-31 14-31 34 0 12 5 21 12 26-12 8-19 24-21 52h80c-2-28-9-44-21-52 7-5 12-14 12-26 0-20-12-34-31-34z', fill: '#fde3ec' });
+            el('path', { d: 'M60 76c-20 0-31 24-33 56h66c-2-32-13-56-33-56z', fill: '#ffffff' });
+            el('path', { d: 'M60 74c-6 0-11 4-11 10s5 10 11 10 11-4 11-10-5-10-11-10z', fill: '#fbe9f0' });
+            el('circle', { cx: '60', cy: '46', r: '14', fill: '#f4d3bf' });
+            el('path', { d: 'M46 45c0-9 6-16 14-16s14 7 14 16c0 2 0 4-1 6-2-6-6-9-13-9s-11 3-13 9c-1-2-1-4-1-6z', fill: '#7d4a38' });
+            el('path', { d: 'M50 30c4-6 16-6 20 0-3-2-6-3-10-3s-7 1-10 3z', fill: '#c98aa1' });
+            el('path', { d: 'M52 84l8 8 8-8 3 5-11 12-11-12z', fill: '#f7d6e1' });
         } else {
-            el('path', { d: 'M60 18c-15 0-25 11-25 27 0 8 2 14 6 19l-4 5c-9 9-14 23-15 46h76c-1-23-6-37-15-46l-4-5c4-5 6-11 6-19 0-16-10-27-25-27z', fill: '#141414' });
-            el('path', { d: 'M60 24c-12 0-20 9-20 22 0 7 2 12 5 16l-3 4c-7 8-11 20-12 38h60c-1-18-5-30-12-38l-3-4c3-4 5-9 5-16 0-13-8-22-20-22z', fill: '#232323' });
-            el('circle', { cx: '60', cy: '50', r: '12', fill: '#e8c9a8' });
-            el('path', { d: 'M47 47c0-8 5-13 13-13s13 5 13 13c0 2 0 4-1 5-2-5-6-8-12-8s-10 3-12 8c-1-1-1-3-1-5z', fill: '#101010' });
-            el('path', { d: 'M50 68l10 8 10-8 4 6-14 12-14-12z', fill: '#ffe000' });
-            el('path', { d: 'M60 76l3 5h-6z', fill: '#141414' });
-            el('path', { d: 'M52 66h16l-2 6H54z', fill: '#ffe000' });
+            /* العريس: بدلة سودا وفيونكة أصفر */
+            el('path', { d: 'M60 76c-20 0-32 22-34 56h68c-2-34-14-56-34-56z', fill: '#262626' });
+            el('path', { d: 'M53 80l7 22 7-22z', fill: '#f4f4f4' });
+            el('path', { d: 'M52 80l8 7 8-7-8-4z', fill: '#fafafa' });
+            el('path', { d: 'M60 84l-9 6v8l9-8z', fill: '#ffe000' });
+            el('path', { d: 'M60 84l9 6v8l-9-8z', fill: '#ffe000' });
+            el('circle', { cx: '60', cy: '88', r: '2.6', fill: '#f5c400' });
+            el('circle', { cx: '60', cy: '46', r: '14', fill: '#f0cdae' });
+            el('path', { d: 'M46 45c0-9 6-16 14-16s14 7 14 16c0 2 0 4-1 6-2-6-6-9-13-9s-11 3-13 9c-1-2-1-4-1-6z', fill: '#161616' });
+            el('path', { d: 'M56 96h8l-4 6z', fill: '#ffe000' });
         }
         return svg;
     }
@@ -7316,8 +7322,9 @@
         var en = lang() === 'en';
         app.innerHTML = '';
         var wrap = h('div', 'rolegate');
+        wrap.style.position = 'relative';
         var topBar = h('div');
-        topBar.style.cssText = 'display:flex;justify-content:flex-end;width:100%;padding:6px 4px;';
+        topBar.style.cssText = 'position:absolute;top:14px;inset-inline-end:14px;display:flex;justify-content:flex-end;';
         var langBtn = h('button', 'btn btn-ghost btn-sm', en ? 'العربية' : 'English');
         langBtn.type = 'button';
         langBtn.addEventListener('click', function () { setLang(en ? 'ar' : 'en'); render(); });
@@ -7344,7 +7351,7 @@
             b.type = 'button';
             b.style.cssText = 'flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px;';
             var art = h('span', 'rg-art');
-            art.style.cssText = 'display:block;width:100%;max-width:120px;';
+            art.style.cssText = 'display:block;width:100%;max-width:150px;';
             var sv = roleArt(row[0]);
             sv.style.cssText = 'width:100%;height:auto;display:block;';
             art.appendChild(sv);
@@ -7492,7 +7499,7 @@
                         S.settings.consent = { v: pack.version || '1.0', at: new Date().toISOString(), email: email };
                         save();
                     } catch (e) { /* ignore */ }
-                    renderAuthGate(app, 'verify', { name: name, email: email, password: password });
+                    renderAuthGate(app, 'verify', { name: name, phone: phone, email: email, password: password });
                     return;
                 }
                 err.textContent = authErrorText(res);
@@ -7542,7 +7549,9 @@
                     storeSession(session);
                     /* الدور والاسم بيتحفظوا على الحساب نفسه عشان يفضلوا على أي جهاز */
                     try {
-                        S.profile = S.profile || { name: (ctx && ctx.name) || '', phone: '', city: '', accountType: roleOf() || 'groom' };
+                        S.profile = S.profile || { name: (ctx && ctx.name) || '', phone: (ctx && ctx.phone) || '', city: '', accountType: roleOf() || 'groom' };
+                        if (!S.profile.phone && ctx && ctx.phone) S.profile.phone = ctx.phone;
+                        if (!S.profile.name && ctx && ctx.name) S.profile.name = ctx.name;
                         if (!S.profile.accountType) S.profile.accountType = roleOf() || 'groom';
                         save();
                         pushProfile(authHeaders());
