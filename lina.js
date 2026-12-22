@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v148';
+    window.__LINA_VER__ = 'v149';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -189,7 +189,7 @@
             items: [],
             products: [],
             merchant: null,
-            settings: { lang: 'ar' }
+            settings: { lang: '' }
         };
     }
 
@@ -421,7 +421,14 @@
     /* اللغة على الجهاز: بتفضل محفوظة حتى قبل ما يكون فيه حساب، وبتتطبّق على شاشات الدخول */
     var LANG_KEY = 'lina.lang';
     function deviceLang() {
-        try { var v = localStorage.getItem(LANG_KEY); return (v === 'en' || v === 'ar') ? v : ''; } catch (e) { return ''; }
+        try {
+            var v = localStorage.getItem(LANG_KEY);
+            if (v === 'en' || v === 'ar') return v;
+            /* مفيش اختيار محفوظ: بنمشي على لغة الجهاز، والإنجليزي بياخد إنجليزي من أول فتحة */
+            var n = (navigator.language || (navigator.languages && navigator.languages[0]) || '').toLowerCase();
+            if (n.indexOf('en') === 0) return 'en';
+            return '';
+        } catch (e) { return ''; }
     }
     function rememberLang(code) {
         try { localStorage.setItem(LANG_KEY, code === 'en' ? 'en' : 'ar'); } catch (e) { /* ignore */ }
