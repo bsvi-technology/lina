@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v166';
+    window.__LINA_VER__ = 'v167';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -968,6 +968,18 @@
             panel.appendChild(a);
         }
         items.nav.forEach(link);
+
+        /* شهر العسل والتجار: في الشريط على اليمين، وعليهم «قريبًا»، ومش بيعملوا حاجة */
+        [
+            [lang() === 'en' ? 'Honeymoon' : 'شهر العسل'],
+            [lang() === 'en' ? 'Merchants — buy what you still need' : 'تجار — تشتري اللي ناقصك']
+        ].forEach(function (pair) {
+            var soon = h('div', 'sidebar-link sidebar-soon');
+            soon.setAttribute('aria-disabled', 'true');
+            soon.appendChild(h('span', 'sidebar-soon-text', pair[0]));
+            soon.appendChild(h('span', 'badge', lang() === 'en' ? 'Coming soon' : 'قريبًا'));
+            panel.appendChild(soon);
+        });
 
         if (items.after) {
             var afterBtn = h('button', 'btn btn-soft btn-wide sidebar-after', lang() === 'en' ? 'After our wedding ❤️' : 'بعد جوازنا ❤️');
@@ -5283,17 +5295,6 @@
         root.appendChild(bar);
         document.body.classList.add('has-docbar');
 
-        /* تحت المنقولات: شهر العسل، وبعده التجار اللي تكمّل بيهم اللي ناقصك — الاتنين «قريبًا» */
-        root.appendChild(comingCard(
-            'شهر العسل', 'Honeymoon',
-            'تخطيط شهر العسل: هتروحوا فين، وكام يوم، وتكلفته كام، جوه نفس الميزانية.',
-            'Planning the honeymoon: where you go, how many days, and what it costs, inside the same budget.',
-            'خطط شهر العسل', 'Honeymoon plans'));
-        root.appendChild(comingCard(
-            'تجار', 'Merchants',
-            'هنا هتلاقي تجار تكمّل بيهم اللي ناقصك من القايمة.',
-            'Merchants to buy the items you still need from your list.',
-            'اتفرج على التجار', 'See the merchants'));
 
         /* هامش آخر الصفحة = ارتفاع الشريط الفعلي + مسافة، بيتحدّث لو الشريط اتغيّر حجمه */
         function syncDocbar() {
