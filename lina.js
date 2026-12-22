@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v151';
+    window.__LINA_VER__ = 'v152';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -5471,6 +5471,18 @@
     function buildDocPdf(target, opts) {
         var doc = target || $('.doc');
         if (!doc) return Promise.reject(new Error('no-doc'));
+        /* خط الـPDF: Cairo في الكانفس بيكسر تشكيل العربي في بعض السطور (خصوصًا العريض)،
+           فبنرسم بخط النظام اللي بيشكّل صح، ومن غير letter-spacing */
+        var SAFE_FONT = 'Arial, "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif';
+        try {
+            doc.style.fontFamily = SAFE_FONT;
+            doc.style.letterSpacing = 'normal';
+            var allNodes = doc.querySelectorAll('*');
+            for (var ni = 0; ni < allNodes.length; ni++) {
+                allNodes[ni].style.fontFamily = SAFE_FONT;
+                allNodes[ni].style.letterSpacing = 'normal';
+            }
+        } catch (e) { /* ignore */ }
         return loadScriptOnce('./vendor/html2canvas.min.js')
             .then(function () { return loadScriptOnce('./vendor/jspdf.umd.min.js'); })
             .then(function () {
