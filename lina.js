@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v136';
+    window.__LINA_VER__ = 'v137';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -618,7 +618,8 @@
         /* مسار لوحة المالك مالوش علاقة بجلسة المستخدم: بيدخل بهوية الإدمن لوحده */
         if (path === '/admin') { renderAdmin(app); return; }
         if (!gateSess && !isLegal) {
-            if (!roleOf()) { renderRoleGate(app); return; }
+            /* شاشة الدور أول حاجة في كل فتحة للتطبيق، حتى لو فيه دور محفوظ من قبل */
+            if (!roleGateDone) { renderRoleGate(app); return; }
             renderAuthGate(app);
             return;
         }
@@ -7286,6 +7287,8 @@
     /* شاشة الدور قبل الدخول: عريس أو عروسة، والثيم بيتغيّر فورًا من غير ما يتحفظ قبل الاختيار */
     /* رسم العروسة والعريس: SVG بإضاءة وتظليل، مش أشكال مسطّحة */
 
+    /* شاشة الدور معتمدة من صاحب المنتج (v136) — ممنوع تغيير الشكل أو الكلام من غير كلامه الصريح.
+       الصورة من ملفه (icons/splash-hero.png)، السطر، اسم التطبيق، الكارتين، ولينك التاجر الصغير. */
     function renderRoleGate(app) {
         var en = lang() === 'en';
         app.innerHTML = '';
@@ -7321,6 +7324,9 @@
             var b = h('button', 'rg-card rg-' + row[0]);
             b.type = 'button';
             b.style.cssText = 'flex:1 1 0;max-width:250px;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;border-radius:24px;overflow:hidden;';
+            if (roleOf() === row[0]) {
+                b.style.boxShadow = '0 0 0 2px rgba(255,255,255,.55) inset';
+            }
             var win = h('span', 'rg-win');
             win.style.cssText = 'display:block;width:100%;aspect-ratio:1/1;background-image:url(\'./icons/splash-hero.png\');background-size:250% auto;background-position:' + (row[3] === 'left' ? '8% 12%' : '84% 12%') + ';background-repeat:no-repeat;';
             b.appendChild(win);
@@ -7335,6 +7341,7 @@
                 S.settings.pendingRole = row[0];
                 S.settings.theme = row[0];
                 if (S.profile) S.profile.accountType = row[0];
+                roleGateDone = true;
                 save();
                 applyTheme();
                 render();
@@ -7353,6 +7360,7 @@
             S.settings.pendingRole = 'merchant';
             S.settings.theme = 'merchant';
             if (S.profile) S.profile.accountType = 'merchant';
+            roleGateDone = true;
             save();
             applyTheme();
             render();
@@ -7734,6 +7742,8 @@
     }
 
     var gateMode = 'signin', gateCtx = null;
+    /* لكل فتحة صفحة: الدور لازم يتاخد من جديد قبل شاشة الدخول */
+    var roleGateDone = false;
 
     function renderAuthGate(app, mode, ctx) {
         if (!mode) { mode = gateMode; ctx = ctx || gateCtx; }
@@ -7902,6 +7912,9 @@
     }
 
     /* ---------------- boot ---------------- */
+
+    /* الفتحة الجديدة بتبدأ من شاشة الدور: مفيش جلسة محفوظة بتعدّي عليها */
+    try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ }
 
     var SHARE_PARAM = '';
     try { SHARE_PARAM = (new URLSearchParams(location.search).get('s') || '').trim(); } catch (e) { SHARE_PARAM = ''; }
