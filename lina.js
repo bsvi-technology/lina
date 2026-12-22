@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v139';
+    window.__LINA_VER__ = 'v140';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -559,6 +559,13 @@
 
     /* ---------------- totals ---------------- */
 
+    /* الشاشة الإعدادية بتظهر مرة واحدة بس: لما الميزانية وتاريخ الجواز متسجلين، القايمة هي الرئيسية */
+    function setupComplete() {
+        var hasBudget = Number(S.budget) > 0;
+        var hasDate = !!(S.profile && S.profile.weddingDate);
+        return hasBudget && hasDate;
+    }
+
     function totals() {
         var budget = Number(S.budget) || 0;
         var total = 0, paid = 0, committed = 0;
@@ -610,6 +617,15 @@
             if (!S.profile && path !== '/start') path = '/start';
             if (S.profile && path === '/start') path = '/';
         }
+        /* اللي ميزانيته وتاريخه متسجلين بيفتح على القايمة، مش على شاشة الإعداد */
+        try {
+            if ((path === '/' || path === '') && getSession() && S.profile && S.profile.accountType !== 'merchant' && setupComplete()) {
+                path = '/list';
+                if (location.hash !== '#/list') {
+                    try { history.replaceState(null, '', '#/list'); } catch (e) { location.hash = '#/list'; }
+                }
+            }
+        } catch (e) { /* ignore */ }
         var parts = path.split('/').filter(Boolean);
         var root = parts[0] || '';
         var view = routes[root] || routes[''];
@@ -2488,6 +2504,54 @@
             gateBtn.addEventListener('click', function () { try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} render(); });
             accCard.appendChild(gateBtn);
         }
+        /* بيانات الحساب: الميزانية وتاريخ الجواز والعدّاد — بتتعدل من هنا وبتغذي أرقام القايمة */
+        var acctCard = h('div', 'card stack');
+        acctCard.appendChild(h('h2', '', lang() === 'en' ? 'Budget and wedding date' : 'الميزانية وتاريخ الجواز'));
+        var budField = textInput(lang() === 'en' ? 'My budget' : 'ميزانيتي', 'number', lang() === 'en' ? 'Write any amount' : 'اكتب أي مبلغ');
+        budField.input.value = S.budget ? String(S.budget) : '';
+        acctCard.appendChild(budField.wrap);
+        var wedField = dateField(lang() === 'en' ? 'Wedding date' : 'تاريخ الجواز');
+        wedField.input.value = (S.profile && S.profile.weddingDate ? String(S.profile.weddingDate).slice(0, 10) : '');
+        acctCard.appendChild(wedField.wrap);
+        var cdInfo = h('p', 'tiny', '');
+        function paintCountdown() {
+            var w = wedField.input.value;
+            if (!w) { cdInfo.textContent = lang() === 'en' ? 'No wedding date yet.' : 'مفيش تاريخ جواز لسه.'; return; }
+            var d = new Date(String(w) + 'T00:00:00');
+            if (isNaN(d.getTime())) { cdInfo.textContent = ''; return; }
+            var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+            var days = Math.round((d.getTime() - t0.getTime()) / 86400000);
+            cdInfo.textContent = days > 0
+                ? (lang() === 'en' ? days + ' days to go' : days + ' يوم فاضل على الفرح')
+                : (days === 0 ? (lang() === 'en' ? 'The day is here' : 'النهاردة الفرح ❤️')
+                    : (lang() === 'en' ? Math.abs(days) + ' days since the wedding' : Math.abs(days) + ' يوم عدّوا على الفرح'));
+        }
+        paintCountdown();
+        wedField.input.addEventListener('change', paintCountdown);
+        acctCard.appendChild(cdInfo);
+        var acctErr = h('p', 'error', '');
+        acctCard.appendChild(acctErr);
+        var acctSave = h('button', 'btn btn-soft btn-sm', t('save'));
+        acctSave.type = 'button';
+        acctSave.addEventListener('click', function () {
+            acctErr.textContent = '';
+            var b = Number(budField.input.value) || 0;
+            var w = wedField.input.value;
+            if (w) {
+                var d = new Date(String(w) + 'T00:00:00');
+                if (isNaN(d.getTime())) { acctErr.textContent = lang() === 'en' ? 'That date is not right.' : 'التاريخ مش مظبوط.'; return; }
+            }
+            S.budget = b;
+            S.profile = S.profile || {};
+            S.profile.weddingDate = w || '';
+            save();
+            syncProfile();
+            toast(t('saved'));
+            render();
+        });
+        acctCard.appendChild(acctSave);
+        root.appendChild(acctCard);
+
         var chBtn = h('button', 'btn btn-soft btn-sm', lang() === 'en' ? 'Change password' : 'تغيير الباسورد');
         chBtn.type = 'button';
         chBtn.addEventListener('click', function () { openChangePassword(); });
