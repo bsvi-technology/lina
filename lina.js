@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v168';
+    window.__LINA_VER__ = 'v169';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -3025,7 +3025,7 @@
                 if (!inv || !inv.id) return;
                 jobs.push(invGet(inv.id).then(function (rec) {
                     if (!rec || !rec.data) return null;
-                    return shrinkImage(rec.data, 1200, 0.6).then(function (small) {
+                    return shrinkSrc(rec.data, 1200, 0.6).then(function (small) {
                         if (!small) return null;
                         out.__invoices = out.__invoices || {};
                         out.__invoices[inv.id] = { name: inv.name || '', type: 'image/jpeg', data: small.data };
@@ -4611,6 +4611,10 @@
 
     /* ---------------- doc (منقولات) ---------------- */
 
+    /* الصور بتتحفظ وبتعيد الرسم؛ بناخد اللي المستخدم كاتبه في خانات القايمة
+       الأول عشان مايتلاشاش لما يرفع صورة بعد ما يكتب. */
+    var docCollectHook = null;
+
     function idPhotoField(labelText, key, p) {
         var wrap = h('div', 'field');
         wrap.style.flex = '1 1 150px';
@@ -4635,6 +4639,7 @@
             var f = input.files && input.files[0];
             if (!f) return;
             shrinkImage(f, function (dataUrl) {
+                if (typeof docCollectHook === 'function') { try { docCollectHook(); } catch (e) { /* ignore */ } }
                 p[key] = dataUrl;
                 save();
                 render();
@@ -5077,6 +5082,8 @@
             return '';
         }
 
+        docCollectHook = collect;
+
         function saveDeed() {
             var problem = collect();
             if (problem) { err.textContent = problem; toast(problem); return problem; }
@@ -5446,35 +5453,80 @@
         rowWords.appendChild(h('span', '', t('totalWords') + ': ' + numberToWords(tot.total)));
         doc.appendChild(rowWords);
 
-        var annex = h('div');
-        annex.style.marginTop = '10px';
-        if (S.profile.groomId) {
-            annex.appendChild(h('div', 'tiny', lang() === 'en' ? 'Husband ID' : 'بطاقة الزوج'));
-            var gi = h('img', 'idthumb');
-            gi.src = S.profile.groomId;
-            annex.appendChild(gi);
+        /* ملحق مصغّر لصور البطاقات: إثبات إن البطاقة مرفقة مع القايمة.
+           بيظهر بس لو فيه صورة مرفوعة، عشان مايبقاش فيه إطار فاضي. */
+        var idCards = [];
+        if (S.profile.groomId) idCards.push(['groomId', lang() === 'en' ? 'Husband ID' : 'بطاقة الزوج']);
+        if (S.profile.brideId) idCards.push(['brideId', lang() === 'en' ? 'Wife ID' : 'بطاقة الزوجة']);
+        if (idCards.length) {
+            var annex = h('div', 'doc-ids');
+            annex.appendChild(h('div', 'doc-ids-head', lang() === 'en'
+                ? 'Annex — attached ID cards'
+                : 'ملحق — صور البطاقات المرفقة'));
+            var idRowBox = h('div', 'doc-ids-row');
+            idCards.forEach(function (pair) {
+                var cell = h('div', 'doc-ids-cell');
+                var im = h('img', 'doc-ids-img');
+                im.src = S.profile[pair[0]];
+                im.alt = pair[1];
+                cell.appendChild(im);
+                cell.appendChild(h('div', 'doc-ids-cap', pair[1]));
+                idRowBox.appendChild(cell);
+            });
+            annex.appendChild(idRowBox);
+            doc.appendChild(annex);
         }
-        if (S.profile.brideId) {
-            annex.appendChild(h('div', 'tiny', lang() === 'en' ? 'Wife ID' : 'بطاقة الزوجة'));
-            var bi = h('img', 'idthumb');
-            bi.src = S.profile.brideId;
-            annex.appendChild(bi);
+
+        /* سطر توقيع: القيمة في عنصر مستقل باتجاه محايد، عشان الاسم العربي
+           مايتلخبطش مع الكلمة اللي قبله في نسخة الإنجليزي */
+        function signLine(label, value) {
+            var line = h('span');
+            line.appendChild(h('span', '', label + ': '));
+            var val = h('span', '', value);
+            val.setAttribute('dir', 'auto');
+            val.style.unicodeBidi = 'isolate';
+            line.appendChild(val);
+            return line;
         }
-        if (annex.children.length) doc.appendChild(annex);
 
         var sign = h('div', 'doc-sign');
-        sign.appendChild(h('span', '', (lang() === 'en' ? 'Husband signature' : 'توقيع الزوج') + ': ____________'));
-        sign.appendChild(h('span', '', (lang() === 'en' ? 'Wife signature' : 'توقيع الزوجة') + ': ____________'));
+        sign.appendChild(signLine(lang() === 'en' ? 'Husband signature' : 'توقيع الزوج', '____________'));
+        sign.appendChild(signLine(lang() === 'en' ? 'Wife signature' : 'توقيع الزوجة', '____________'));
         doc.appendChild(sign);
+        /* سطر الشاهد: الاسم في عنصر مستقل باتجاه محايد، ورقم البطاقة في عنصر تاني،
+           عشان في نسخة الإنجليزي الاسم العربي مايتلخبطش مع «Witness» ولا مع «ID» */
+        function witnessLine(label, name, idNo) {
+            var line = h('span');
+            line.appendChild(h('span', '', label + ': '));
+            if (!name) {
+                line.appendChild(h('span', '', '____________'));
+                return line;
+            }
+            var nm = h('span', '', name);
+            nm.setAttribute('dir', 'auto');
+            nm.style.unicodeBidi = 'isolate';
+            line.appendChild(nm);
+            if (idNo) {
+                /* رقم البطاقة في سطر مستقل تحت الاسم، عشان مايتقطعش ولا تلزق النقطة في آخر السطر */
+                var idSpan = h('span', '', (lang() === 'en' ? 'ID ' : 'بطاقة ') + idNo);
+                idSpan.setAttribute('dir', lang() === 'en' ? 'ltr' : 'rtl');
+                idSpan.style.unicodeBidi = 'isolate';
+                idSpan.style.display = 'block';
+                idSpan.style.marginTop = '2px';
+                idSpan.style.fontSize = '0.92em';
+                idSpan.style.color = '#5c4a52';
+                line.appendChild(idSpan);
+            }
+            return line;
+        }
+
         var wit = h('div', 'doc-sign');
-        var w1 = values.witness_1_name ? values.witness_1_name + (values.witness_1_national_id ? ' · ' + (lang() === 'en' ? 'ID ' : 'بطاقة ') + values.witness_1_national_id : '') : '____________';
-        var w2 = values.witness_2_name ? values.witness_2_name + (values.witness_2_national_id ? ' · ' + (lang() === 'en' ? 'ID ' : 'بطاقة ') + values.witness_2_national_id : '') : '____________';
-        wit.appendChild(h('span', '', (lang() === 'en' ? 'Witness 1' : 'الشاهد الأول') + ': ' + w1));
-        wit.appendChild(h('span', '', (lang() === 'en' ? 'Witness 2' : 'الشاهد الثاني') + ': ' + w2));
+        wit.appendChild(witnessLine(lang() === 'en' ? 'Witness 1' : 'الشاهد الأول', values.witness_1_name, values.witness_1_national_id));
+        wit.appendChild(witnessLine(lang() === 'en' ? 'Witness 2' : 'الشاهد الثاني', values.witness_2_name, values.witness_2_national_id));
         doc.appendChild(wit);
         var deliv = h('div', 'doc-sign');
-        deliv.appendChild(h('span', '', (lang() === 'en' ? 'Delivery place' : 'مكان التسليم') + ': ' + (values.home_city || '____________')));
-        deliv.appendChild(h('span', '', (lang() === 'en' ? 'Delivery date' : 'تاريخ التسليم') + ': ' + (values.issue_date ? formatDeedDate(values.issue_date, false) : '____________')));
+        deliv.appendChild(signLine(lang() === 'en' ? 'Delivery place' : 'مكان التسليم', values.home_city || '____________'));
+        deliv.appendChild(signLine(lang() === 'en' ? 'Delivery date' : 'تاريخ التسليم', values.issue_date ? formatDeedDate(values.issue_date, false) : '____________'));
         doc.appendChild(deliv);
         return doc;
     }
@@ -5567,7 +5619,7 @@
 
 
     /* صور الفواتير في التصدير: بنصغّرها قبل ما نحطها، عشان الملف ما يبقاش ضخم */
-    function shrinkImage(src, maxSide, quality) {
+    function shrinkSrc(src, maxSide, quality) {
         return new Promise(function (resolve) {
             var img = new Image();
             img.crossOrigin = 'anonymous';
@@ -5607,7 +5659,7 @@
                 return null;
             }).then(function (src) {
                 if (!src) return null;
-                return shrinkImage(src, 900, 0.6).then(function (small) {
+                return shrinkSrc(src, 900, 0.6).then(function (small) {
                     if (!small) return null;
                     small.name = it.name || '';
                     small.price = (Number(it.price) || 0) * (Number(it.qty) || 1);

@@ -1094,3 +1094,11 @@ html[data-palette="blue"] .theme-pill, html[data-palette="blue"] .lang-pill { ba
 /* مدخلات «قريبًا» في الشريط الجانبي */
 .sidebar-soon { display: flex; align-items: center; gap: 8px; cursor: default; opacity: .8; }
 .sidebar-soon-text { flex: 1 1 auto; }
+
+/* ملحق صور البطاقات في القايمة المطبوعة: مصغّر، وبيظهر بس لو فيه صورة */
+.doc-ids { margin: 12px 0 10px; border: 1px solid #dcdcdc; border-radius: 8px; padding: 8px 10px 7px; background: #fbfbfb; }
+.doc-ids-head { font-size: 10.5px; font-weight: 700; color: #6b5560; margin-bottom: 6px; }
+.doc-ids-row { display: flex; gap: 14px; align-items: flex-start; }
+.doc-ids-cell { text-align: center; }
+.doc-ids-img { width: 96px; height: 60px; object-fit: cover; border: 1px solid #bbb; border-radius: 5px; background: #fff; display: block; }
+.doc-ids-cap { font-size: 10px; color: #6b5560; margin-top: 3px; }
