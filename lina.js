@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v159';
+    window.__LINA_VER__ = 'v162';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -573,6 +573,40 @@
         setTimeout(function () { el.remove(); }, 3000);
     }
 
+    /* لوحات الألوان: موف خفيف / أزرق وأسود / أبيض وأسود — وكل واحدة بتسيب شخصية العروسة والعريس */
+    var PALETTES = [
+        { id: '', ar: 'لوك العروسة/العريس', en: 'Bride / groom look', colors: ['#2a1220', '#e889a8'] },
+        { id: 'mauve', ar: 'موف خفيف', en: 'Light mauve', colors: ['#f6eef3', '#b98bb0'] },
+        { id: 'blue', ar: 'أزرق وأسود', en: 'Blue and black', colors: ['#05070d', '#3f7dff'] },
+        { id: 'mono', ar: 'أبيض وأسود', en: 'White and black', colors: ['#ffffff', '#111111'] }
+    ];
+    function paletteId() { return (S && S.settings && S.settings.palette) || ''; }
+    function setPalette(id) {
+        S.settings = S.settings || {};
+        S.settings.palette = id || '';
+        save();
+        applyTheme();
+        render();
+    }
+    function openPaletteSheet() {
+        openSheet(lang() === 'en' ? 'Colour look' : 'شكل الألوان', function (sheet, close) {
+            sheet.appendChild(h('p', 'muted', lang() === 'en'
+                ? 'Pick the colours of the whole app. Your bride or groom look stays as it is.'
+                : 'اختار ألوان التطبيق كلها. لوك العروسة أو العريس بيفضل زي ما هو.'));
+            PALETTES.forEach(function (pl) {
+                var row = h('button', 'palette-row' + (paletteId() === pl.id ? ' is-on' : ''));
+                row.type = 'button';
+                var chip = h('span', 'palette-chip');
+                chip.style.background = 'linear-gradient(135deg, ' + pl.colors[0] + ' 50%, ' + pl.colors[1] + ' 50%)';
+                row.appendChild(chip);
+                row.appendChild(h('span', 'palette-name', lang() === 'en' ? pl.en : pl.ar));
+                if (paletteId() === pl.id) row.appendChild(h('span', 'palette-tick', '✓'));
+                row.addEventListener('click', function () { setPalette(pl.id); close(); });
+                sheet.appendChild(row);
+            });
+        });
+    }
+
     function openSheet(title, build) {
         var back = h('div', 'sheet-back');
         var sheet = h('div', 'sheet');
@@ -616,6 +650,7 @@
             S.settings.lang = deviceLang();
         }
         document.documentElement.setAttribute('data-theme', th || 'neutral');
+        document.documentElement.setAttribute('data-palette', paletteId());
         document.documentElement.setAttribute('lang', lang());
         document.documentElement.setAttribute('dir', isRTL() ? 'rtl' : 'ltr');
     }
@@ -747,6 +782,20 @@
                     ? (lang() === 'en' ? 'Bride' : 'عروسة')
                     : (lang() === 'en' ? 'Groom' : 'عريس')));
             ctl.appendChild(roleTag);
+            /* مفتاح اللغة في الشريط العلوي: ظاهر في كل شاشة، ومكتوب باللغة اللي هيوديك ليها */
+            var topLangBtn = h('button', 'lang-pill', lang() === 'en' ? 'العربية' : 'English');
+            topLangBtn.type = 'button';
+            topLangBtn.setAttribute('aria-label', lang() === 'en' ? 'Switch to Arabic' : 'التبديل للإنجليزي');
+            topLangBtn.addEventListener('click', function () {
+                setLang(lang() === 'en' ? 'ar' : 'en');
+                render();
+            });
+            ctl.appendChild(topLangBtn);
+            var topThemeBtn = h('button', 'theme-pill', lang() === 'en' ? 'Theme' : 'الثيم');
+            topThemeBtn.type = 'button';
+            topThemeBtn.setAttribute('aria-label', lang() === 'en' ? 'Theme' : 'الثيم');
+            topThemeBtn.addEventListener('click', function () { openPaletteSheet(); });
+            ctl.appendChild(topThemeBtn);
             bar.appendChild(ctl);
             bar.appendChild(h('div', 'spacer'));
             var brand = h('div', 'topbar-brand');
@@ -2858,18 +2907,35 @@
             sw.appendChild(cell);
         });
         themeCard.appendChild(sw);
+        /* شكل الألوان: صفوف واضحة، والاختيار الحالي عليه علامة — وبيتزامن مع زرار الثيم في كل الشاشات */
+        themeCard.appendChild(h('div', 'label', lang() === 'en' ? 'Colour look' : 'شكل الألوان'));
+        PALETTES.forEach(function (pl) {
+            var row = h('button', 'palette-row' + (paletteId() === pl.id ? ' is-on' : ''));
+            row.type = 'button';
+            var chip = h('span', 'palette-chip');
+            chip.style.background = 'linear-gradient(135deg, ' + pl.colors[0] + ' 50%, ' + pl.colors[1] + ' 50%)';
+            row.appendChild(chip);
+            row.appendChild(h('span', 'palette-name', lang() === 'en' ? pl.en : pl.ar));
+            if (paletteId() === pl.id) row.appendChild(h('span', 'palette-tick', '✓'));
+            row.addEventListener('click', function () { setPalette(pl.id); });
+            themeCard.appendChild(row);
+        });
+        /* اللغة: صفوف كمان، والاختيار الحالي عليه علامة */
         themeCard.appendChild(h('div', 'label', t('language')));
-        var lseg = h('div', 'seg');
         [['ar', 'العربية'], ['en', 'English']].forEach(function (pair) {
-            var b = h('button', S.settings.lang === pair[0] ? 'is-on' : '', pair[1]);
-            b.type = 'button';
-            b.addEventListener('click', function () {
+            var cur = lang() === pair[0];
+            var row = h('button', 'palette-row' + (cur ? ' is-on' : ''));
+            row.type = 'button';
+            row.appendChild(h('span', 'palette-name', pair[1]));
+            if (cur) row.appendChild(h('span', 'palette-tick', '✓'));
+            row.addEventListener('click', function () {
+                if (lang() === pair[0]) return;
                 setLang(pair[0]);
                 render();
             });
-            lseg.appendChild(b);
+            themeCard.appendChild(row);
         });
-        themeCard.appendChild(lseg);
+        themeCard.appendChild(h('div', 'label', lang() === 'en' ? 'Bride or groom look' : 'لوك العروسة أو العريس'));
         root.appendChild(themeCard);
 
 
