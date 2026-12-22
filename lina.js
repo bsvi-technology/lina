@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v170';
+    window.__LINA_VER__ = 'v171';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -935,7 +935,8 @@
                 ['#/', t('home')],
                 ['#/list', listLabel()],
                 ['#/budget', en ? 'The budget' : 'الميزانية'],
-                ['#/doc', en ? 'The deed' : 'قائمة المنقولات']
+                ['#/doc', en ? 'The deed' : 'قائمة المنقولات'],
+                ['#/warranty', en ? 'Warranty and invoice photos' : 'الضمان وصور الفواتير']
             ],
             after: true,
             rest: [
@@ -983,6 +984,9 @@
 
         if (items.after) {
             var afterBtn = h('button', 'btn btn-soft btn-wide sidebar-after', lang() === 'en' ? 'After our wedding' : 'بعد جوازنا');
+            var afterBadge = h('span', 'badge', lang() === 'en' ? 'Coming soon' : 'قريبًا');
+            afterBadge.style.marginInlineStart = '8px';
+            afterBtn.appendChild(afterBadge);
             afterBtn.type = 'button';
             afterBtn.addEventListener('click', function () {
                 wrap.classList.remove('is-open');
@@ -2200,18 +2204,91 @@
     }
 
     routes['log'] = function (root) {
-        /* الضمان وصور الفواتير بقت جوه شاشة الميزانية */
-        if (root && root.id === 'app' && !window.__linaInBudget) { go('#/budget'); return; }
-        root.appendChild(h('h1', '', lang() === 'en' ? 'Warranty and invoice photos' : 'الضمان وصور الفواتير'));
-        root.appendChild(h('p', 'muted', lang() === 'en'
-            ? 'Every warranty you recorded, and every price change, in one place.'
-            : 'كل ضمان سجلته، وكل تغيير في الأسعار، في مكان واحد.'));
+        /* الضمان وصور الفواتير: مدخل مستقل في الشريط تحت «قائمة المنقولات» */
+        var en0 = lang() === 'en';
+        root.appendChild(h('h1', '', en0 ? 'Warranty and invoice photos' : 'الضمان وصور الفواتير'));
+        root.appendChild(h('p', 'muted', en0
+            ? 'Every warranty you recorded, its hotline and its photo, and the invoice photos, in one place.'
+            : 'كل ضمان سجلته، وخطه الساخن وصورته، وصور الفواتير، في مكان واحد.'));
+
+        /* ضمانات مسجّلة لوحدها */
+        if (!Array.isArray(S.warranties)) S.warranties = [];
+        var ownCard = h('div', 'card stack');
+        var ownHead = h('div', 'row');
+        ownHead.appendChild(h('h2', '', en0 ? 'My warranties' : 'ضماناتي'));
+        ownHead.appendChild(h('div', 'spacer'));
+        var addW = h('button', 'btn btn-sm', en0 ? 'Add a warranty' : 'إضافة ضمان');
+        addW.type = 'button';
+        addW.addEventListener('click', function () { openWarrantySheet(null); });
+        ownHead.appendChild(addW);
+        ownCard.appendChild(ownHead);
+        if (!S.warranties.length) {
+            ownCard.appendChild(h('p', 'muted', en0
+                ? 'No warranty saved yet. Press “Add a warranty”, write the supplier and the dates, and attach a photo of the certificate.'
+                : 'مفيش ضمان محفوظ لسه. اضغط «إضافة ضمان» واكتب المورد والتواريخ، وارفع صورة شهادة الضمان.'));
+        } else {
+            S.warranties.slice().reverse().forEach(function (w) {
+                var card = h('div', 'card stack');
+                var top = h('div', 'row row-wrap');
+                top.appendChild(h('b', '', w.provider || (en0 ? 'Warranty' : 'ضمان')));
+                var ends = warrantyEnd(w);
+                if (ends) {
+                    var daysLeft = Math.round((ends - new Date()) / 86400000);
+                    var badgeTxt = (en0 ? 'ends ' : 'ينتهي ') + ends.toLocaleDateString(en0 ? 'en-GB' : 'ar-EG-u-nu-latn');
+                    if (daysLeft < 0) badgeTxt = en0 ? 'expired' : 'خلص';
+                    else if (daysLeft <= 60) badgeTxt += en0 ? ' · ' + daysLeft + ' days left' : ' · فاضل ' + daysLeft + ' يوم';
+                    top.appendChild(h('span', 'badge' + (daysLeft >= 0 && daysLeft <= 60 ? ' ok' : ''), badgeTxt));
+                }
+                card.appendChild(top);
+                var rows = [
+                    [en0 ? 'Bought on' : 'تاريخ الشراء', w.boughtOn ? formatDeedDate(String(w.boughtOn).slice(0, 10), false) : ''],
+                    [en0 ? 'Warranty length' : 'مدة الضمان', w.years ? (w.years + (en0 ? ' year(s)' : ' سنة')) : ''],
+                    [en0 ? 'Policy number' : 'رقم البوليصة', w.policy || ''],
+                    [en0 ? 'Notes' : 'ملاحظات', w.notes || '']
+                ];
+                rows.forEach(function (pair) {
+                    if (!pair[1]) return;
+                    var kv = h('div', 'kv');
+                    kv.appendChild(h('span', '', pair[0]));
+                    var b = h('b', '', pair[1]);
+                    b.setAttribute('dir', 'auto');
+                    kv.appendChild(b);
+                    card.appendChild(kv);
+                });
+                var actions = h('div', 'row row-wrap');
+                if (w.hotline) {
+                    var call = h('a', 'btn btn-soft btn-sm', (en0 ? 'Hotline ' : 'الخط الساخن ') + w.hotline);
+                    call.href = 'tel:' + String(w.hotline).replace(/\s/g, '');
+                    actions.appendChild(call);
+                }
+                if (w.photo) {
+                    var pic = h('img', 'idthumb');
+                    pic.src = w.photo;
+                    pic.alt = en0 ? 'Warranty photo' : 'صورة الضمان';
+                    actions.appendChild(pic);
+                }
+                var edit = h('button', 'btn btn-ghost btn-sm', en0 ? 'Edit' : 'تعديل');
+                edit.type = 'button';
+                edit.addEventListener('click', function () { openWarrantySheet(w.id); });
+                actions.appendChild(edit);
+                var del = h('button', 'btn btn-ghost btn-sm', en0 ? 'Delete' : 'امسح');
+                del.type = 'button';
+                del.addEventListener('click', function () {
+                    S.warranties = S.warranties.filter(function (x) { return x.id !== w.id; });
+                    save(); render();
+                });
+                actions.appendChild(del);
+                card.appendChild(actions);
+                ownCard.appendChild(card);
+            });
+        }
+        root.appendChild(ownCard);
 
         var warCard = h('div', 'card stack');
-        warCard.appendChild(h('h2', '', lang() === 'en' ? 'Warranties' : 'الضمان'));
+        warCard.appendChild(h('h2', '', lang() === 'en' ? 'Warranties on the list items' : 'ضمانات بنود القايمة'));
         var withWarranty = S.items.filter(function (it) { return it.warranty && (it.warranty.years || it.warranty.place); });
         if (!withWarranty.length) {
-            warCard.appendChild(h('p', 'muted', lang() === 'en' ? 'No warranty recorded yet. Add it from any item.' : 'مفيش ضمان متسجل لسه. ضيفه من أي بند.'));
+            warCard.appendChild(h('p', 'muted', lang() === 'en' ? 'No warranty recorded on any item yet. Add it from any item.' : 'مفيش ضمان متسجل على أي بند لسه. ضيفه من أي بند.'));
         } else {
             withWarranty.forEach(function (it) {
                 var years = Number(it.warranty.years) || 0;
@@ -2265,24 +2342,108 @@
         }
         root.appendChild(invCard);
 
-        var priceCard = h('div', 'card stack');
-        priceCard.appendChild(h('h2', '', lang() === 'en' ? 'Price log' : 'سجل الأسعار'));
-        var any = false;
-        S.items.forEach(function (it) {
-            var hist = it.history || [];
-            if (!hist.length && !it.pricedAt) return;
-            any = true;
-            priceCard.appendChild(h('div', 'item-name', it.name + ' — ' + money(it.price) + ' ' + cur()));
-            var sub = h('div', 'item-sub');
-            sub.textContent = (lang() === 'en' ? 'Price dated ' : 'السعر بتاريخ ') + (it.pricedAt ? formatDeedDate(String(it.pricedAt).slice(0, 10), false) : '—');
-            priceCard.appendChild(sub);
-            hist.slice().reverse().forEach(function (ev) {
-                priceCard.appendChild(h('div', 'kv', money(ev.from) + ' → ' + money(ev.to) + ' · ' + new Date(ev.at).toLocaleDateString(lang() === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn')));
-            });
-        });
-        if (!any) priceCard.appendChild(h('p', 'muted', lang() === 'en' ? 'No prices recorded yet.' : 'مفيش أسعار متسجلة لسه.'));
-        root.appendChild(priceCard);
     };
+
+    /* #/warranty: نفس شاشة الضمان والفواتير، بمسار خاص بيها */
+    routes['warranty'] = routes['log'];
+
+    function warrantyEnd(w) {
+        if (!w || !w.boughtOn) return null;
+        var base = new Date(String(w.boughtOn).slice(0, 10));
+        if (isNaN(base.getTime())) return null;
+        var years = Number(w.years) || 0;
+        if (!years) return null;
+        base.setFullYear(base.getFullYear() + years);
+        return base;
+    }
+
+    /* شيت إضافة/تعديل ضمان: المورد، تاريخ الشراء، المدة، رقم البوليصة، الخط الساخن، ملاحظات، صورة الضمان */
+    function openWarrantySheet(id) {
+        var en = lang() === 'en';
+        if (!Array.isArray(S.warranties)) S.warranties = [];
+        var cur = null;
+        S.warranties.forEach(function (w) { if (w.id === id) cur = w; });
+        var draft = cur ? JSON.parse(JSON.stringify(cur)) : { id: 'w' + Date.now(), provider: '', boughtOn: '', years: '', policy: '', hotline: '', notes: '', photo: '' };
+        openSheet(en ? 'Warranty details' : 'بيانات الضمان', function (sheet, close) {
+            var body = h('div', 'stack');
+            sheet.appendChild(body);
+            var provider = textInput(en ? 'Supplier / shop' : 'المورد / المحل', 'text', '');
+            provider.input.value = draft.provider || '';
+            body.appendChild(provider.wrap);
+            var bought = textInput(en ? 'Purchase date' : 'تاريخ الشراء', 'date', '');
+            bought.input.value = draft.boughtOn || '';
+            body.appendChild(bought.wrap);
+            var years = textInput(en ? 'Warranty length (years)' : 'مدة الضمان (سنين)', 'number', '1');
+            years.input.value = draft.years || '';
+            body.appendChild(years.wrap);
+            var policy = textInput(en ? 'Policy number' : 'رقم البوليصة', 'text', '');
+            policy.input.value = draft.policy || '';
+            body.appendChild(policy.wrap);
+            var hotline = textInput(en ? 'Warranty hotline' : 'الخط الساخن للضمان', 'text', '');
+            hotline.input.value = draft.hotline || '';
+            body.appendChild(hotline.wrap);
+            var notes = textInput(en ? 'Notes' : 'ملاحظات', 'text', '');
+            notes.input.value = draft.notes || '';
+            body.appendChild(notes.wrap);
+
+            var photoWrap = h('div', 'field');
+            photoWrap.appendChild(h('div', 'label', en ? 'Warranty photo' : 'صورة الضمان'));
+            var photoRow = h('div', 'row row-wrap');
+            if (draft.photo) {
+                var thumb = h('img', 'idthumb');
+                thumb.src = draft.photo;
+                photoRow.appendChild(thumb);
+            }
+            var pick = h('button', 'btn btn-soft btn-sm', en ? 'Upload warranty photo' : 'ارفع صورة الضمان');
+            pick.type = 'button';
+            var fileIn = h('input');
+            fileIn.type = 'file';
+            fileIn.accept = 'image/*';
+            fileIn.style.display = 'none';
+            fileIn.addEventListener('change', function () {
+                var f = fileIn.files && fileIn.files[0];
+                if (!f) return;
+                shrinkImage(f, function (dataUrl) {
+                    draft.photo = dataUrl;
+                    if (thumb && thumb.parentNode) thumb.remove();
+                    thumb = h('img', 'idthumb');
+                    thumb.src = dataUrl;
+                    photoRow.insertBefore(thumb, photoRow.firstChild);
+                    toast(t('saved'));
+                });
+            });
+            pick.addEventListener('click', function () { fileIn.click(); });
+            photoRow.appendChild(pick);
+            photoRow.appendChild(fileIn);
+            photoWrap.appendChild(photoRow);
+            body.appendChild(photoWrap);
+
+            var saveB = h('button', 'btn btn-wide', en ? 'Save warranty' : 'حفظ الضمان');
+            saveB.type = 'button';
+            saveB.addEventListener('click', function () {
+                draft.provider = provider.input.value.trim();
+                draft.boughtOn = bought.input.value.trim();
+                draft.years = years.input.value.trim();
+                draft.policy = policy.input.value.trim();
+                draft.hotline = hotline.input.value.trim();
+                draft.notes = notes.input.value.trim();
+                if (!draft.provider && !draft.policy && !draft.photo) {
+                    toast(en ? 'Write the supplier or the policy number first.' : 'اكتب المورد أو رقم البوليصة الأول.');
+                    return;
+                }
+                if (cur) {
+                    S.warranties = S.warranties.map(function (w) { return w.id === draft.id ? draft : w; });
+                } else {
+                    S.warranties.push(draft);
+                }
+                save();
+                close();
+                render();
+                toast(t('saved'));
+            });
+            body.appendChild(saveB);
+        });
+    }
 
     routes['deposit'] = function (root) {
         root.appendChild(h('h1', '', lang() === 'en' ? 'Deposit record' : 'سجل العربون'));
@@ -7459,7 +7620,9 @@
         S.settings.phase = p;
         S.settings.phaseManual = true;
         save();
-        toast(p === 'after' ? (lang() === 'en' ? 'Now showing the after-marriage journey' : 'بقينا بنعرض رحلة ما بعد الجواز') : (lang() === 'en' ? 'Now showing wedding prep' : 'بقينا بنعرض تجهيزات الجواز'));
+        toast(p === 'after'
+            ? (lang() === 'en' ? 'After our wedding is coming soon' : 'بعد جوازنا لسه قريبًا')
+            : (lang() === 'en' ? 'Now showing wedding prep' : 'بقينا بنعرض تجهيزات الجواز'));
         render();
     }
 
