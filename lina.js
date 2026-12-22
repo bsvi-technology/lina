@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v158';
+    window.__LINA_VER__ = 'v159';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -2407,7 +2407,6 @@
         var realCash = Number(S.budget) || 0;
         var fullBudget = Number(S.hypoBudget) || 0;
         var planned = sumOf('plan');
-        var spent = sumOf('paid');
 
         /* فلوسك مقابل القايمة: اللي معاك، واللي هتشتريه من البنود المعلّم عليها */
         var cash = Number(S.budget) || 0;
@@ -2525,7 +2524,6 @@
         var nums = h('div', 'row');
         [
             [en ? 'Planned' : 'المخطط', planned],
-            [en ? 'Paid' : 'دفعت', spent],
             [en ? 'Left' : 'الفاضل', fullBudget - planned]
         ].forEach(function (pair) {
             var box = h('div', 'money-box');
@@ -2599,30 +2597,9 @@
                 save();
                 render();
             });
+            planIn.wrap.style.flex = '1 1 0';
             rowB.appendChild(planIn.wrap);
-            var paidIn = textInput(en ? 'Paid' : 'دفعت', 'number', '0');
-            paidIn.wrap.style.flex = '1 1 0';
-            paidIn.wrap.style.minWidth = '0';
-            paidIn.input.value = Number(line.paid) ? String(line.paid) : '';
-            paidIn.input.addEventListener('change', function () {
-                line.paid = Number(paidIn.input.value) || 0;
-                save();
-                render();
-            });
-            rowB.appendChild(paidIn.wrap);
             blk.appendChild(rowB);
-
-            var lp = Number(line.plan) || 0, lpd = Number(line.paid) || 0;
-            if (lp > 0) {
-                var lprog = h('div', 'progress');
-                var lfill = h('i');
-                lfill.style.width = Math.min(100, Math.round(lpd / lp * 100)) + '%';
-                lprog.appendChild(lfill);
-                blk.appendChild(lprog);
-                blk.appendChild(h('div', 'tiny', lpd > lp
-                    ? (en ? 'Over the line by ' + money(lpd - lp) + ' ' + cur() : 'زودت عن مخطط البند بـ ' + money(lpd - lp) + ' ' + cur())
-                    : (en ? money(lp - lpd) + ' ' + cur() + ' still to pay on this line' : 'فاضل ' + money(lp - lpd) + ' ' + cur() + ' في البند ده')));
-            }
 
             var delBtn = h('button', 'btn btn-ghost btn-sm', en ? 'Delete this line' : 'امسح البند');
             delBtn.type = 'button';
