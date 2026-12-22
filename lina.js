@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v152';
+    window.__LINA_VER__ = 'v153';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -2337,6 +2337,67 @@
         var fullBudget = Number(S.budget) || 0;
         var planned = sumOf('plan');
         var spent = sumOf('paid');
+
+        /* فلوسك مقابل القايمة: اللي معاك، واللي هتشتريه من البنود المعلّم عليها */
+        var cash = Number(S.budget) || 0;
+        var willBuy = totals().total;
+        var diff = cash - willBuy;
+        var moneyCard = h('div', 'card stack');
+        moneyCard.appendChild(h('h2', '', en ? 'Your money and the list' : 'فلوسك والقايمة'));
+        var moneyRow = h('div', 'row');
+        [
+            [en ? 'You have' : 'معاك', cash],
+            [en ? 'You will buy' : 'هتشتري بـ', willBuy]
+        ].forEach(function (pair) {
+            var box = h('div', 'money-box');
+            box.style.flex = '1 1 0';
+            box.appendChild(h('span', '', pair[0]));
+            var bb = h('b', '', money(pair[1]) + ' ' + cur());
+            bb.setAttribute('dir', 'auto');
+            box.appendChild(bb);
+            moneyRow.appendChild(box);
+        });
+        moneyCard.appendChild(moneyRow);
+        var diffLine = h('div', '');
+        diffLine.style.cssText = 'font-weight:800;font-size:14.5px;line-height:1.7;margin-top:4px';
+        if (!cash && !willBuy) {
+            diffLine.textContent = en
+                ? 'Write how much you have, and the list total shows up here.'
+                : 'اكتب معاك كام، وإجمالي القايمة هيظهر هنا.';
+            diffLine.style.color = 'var(--muted)';
+            diffLine.style.fontWeight = '600';
+        } else if (diff > 0) {
+            diffLine.textContent = en
+                ? 'You have ' + money(diff) + ' ' + cur() + ' left over after the list.'
+                : 'فاضل معاك ' + money(diff) + ' ' + cur() + ' بعد القايمة.';
+            diffLine.style.color = 'var(--ok)';
+        } else if (diff < 0) {
+            diffLine.textContent = en
+                ? 'You are ' + money(-diff) + ' ' + cur() + ' short of the list.'
+                : 'ناقصك ' + money(-diff) + ' ' + cur() + ' عشان تكمّل القايمة.';
+            diffLine.style.color = '#c0305f';
+        } else {
+            diffLine.textContent = en
+                ? 'Exactly enough: your money equals the list.'
+                : 'معاك قد اللي هتشتريه بالظبط.';
+            diffLine.style.color = 'var(--ok)';
+        }
+        moneyCard.appendChild(diffLine);
+        moneyCard.appendChild(h('div', 'tiny', en
+            ? 'The buying total counts the items you ticked on the list. Gold by grams adds no money, and unticked items do not count.'
+            : 'إجمالي الشراء بيتحسب من البنود اللي معلّم عليها في القايمة. الدهب بالجرام مش بيتحسب فلوس، والبنود اللي مش معلّم عليها مش بتتحسب.'));
+        var loanRow = h('div', 'row row-wrap');
+        loanRow.style.alignItems = 'center';
+        loanRow.style.gap = '8px';
+        var loanBtn = h('button', 'btn btn-soft btn-sm', en ? 'Need a loan to finish the rest?' : 'محتاج قرض تكمل باقي حاجتك');
+        loanBtn.type = 'button';
+        loanBtn.addEventListener('click', function () {
+            toast(en ? 'Loans are coming soon.' : 'القروض جاية قريبًا.');
+        });
+        loanRow.appendChild(loanBtn);
+        loanRow.appendChild(h('span', 'tiny', en ? 'Coming soon' : 'قريبًا'));
+        moneyCard.appendChild(loanRow);
+        root.appendChild(moneyCard);
 
         var top = h('div', 'card stack');
         var budInput = textInput(en ? 'Full budget' : 'الميزانية الكاملة', 'number', '0');
