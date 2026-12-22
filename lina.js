@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v169';
+    window.__LINA_VER__ = 'v170';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -982,7 +982,7 @@
         });
 
         if (items.after) {
-            var afterBtn = h('button', 'btn btn-soft btn-wide sidebar-after', lang() === 'en' ? 'After our wedding ❤️' : 'بعد جوازنا ❤️');
+            var afterBtn = h('button', 'btn btn-soft btn-wide sidebar-after', lang() === 'en' ? 'After our wedding' : 'بعد جوازنا');
             afterBtn.type = 'button';
             afterBtn.addEventListener('click', function () {
                 wrap.classList.remove('is-open');
@@ -2469,6 +2469,19 @@
 
     routes['budget'] = function (root) {
         var en = lang() === 'en';
+        /* بعد جوازنا: فاضية ومقفولة، وعليها «قريبًا» من بره. المحتوى القديم لسه تحت في الكود
+           (بيتخطّى بالـreturn) عشان يفضل موجود في تاريخ الريبو لو رجعناه. */
+        root.appendChild(h('h1', '', en ? 'After our wedding' : 'بعد جوازنا'));
+        var soonCard = h('div', 'card stack');
+        var soonRow = h('div', 'row');
+        soonRow.appendChild(h('b', '', en ? 'Coming soon' : 'قريبًا'));
+        soonCard.appendChild(soonRow);
+        soonCard.appendChild(h('p', 'muted', en
+            ? 'This part opens after the wedding. Nothing to fill in here yet.'
+            : 'الجزء ده هيفتح بعد الجواز. مفيش حاجة تتكتب هنا دلوقتي.'));
+        root.appendChild(soonCard);
+        return;
+        /* eslint-disable no-unreachable */
         root.appendChild(h('h1', '', en ? 'The budget' : 'الميزانية'));
         root.appendChild(h('p', 'muted', en
             ? 'Your real money is the card on top. Under it is a hypothetical budget you can spread over the items to see what fits.'
@@ -5910,7 +5923,7 @@
         root.appendChild(h('p', 'muted', t('journeySub')));
         if (!data || !data.sections) return;
         if (phaseOf() === 'before') {
-            var afterBtn = h('button', 'btn btn-wide', lang() === 'en' ? 'After our wedding' : 'بعد جوازنا ❤️');
+            var afterBtn = h('button', 'btn btn-wide', lang() === 'en' ? 'After our wedding' : 'بعد جوازنا');
             afterBtn.type = 'button';
             afterBtn.addEventListener('click', function () { setPhase('after'); });
             root.appendChild(afterBtn);
@@ -6339,7 +6352,7 @@
                 : 'انت على «لسه بجهز»، فالصفحة دي بتعرض أقسام التجهيز. الجزء اللي بعد الجواز مخفي.')));
         var phaseBtn2 = h('button', 'btn btn-soft btn-sm', phaseOf() === 'after'
             ? (lang() === 'en' ? 'Back to wedding prep' : 'رجّعني للتجهيز')
-            : (lang() === 'en' ? 'After our wedding ❤️' : 'بعد جوازنا ❤️'));
+            : (lang() === 'en' ? 'After our wedding' : 'بعد جوازنا'));
         phaseBtn2.type = 'button';
         phaseBtn2.addEventListener('click', function () { setPhase(phaseOf() === 'after' ? 'before' : 'after'); });
         phaseCard2.appendChild(phaseBtn2);
