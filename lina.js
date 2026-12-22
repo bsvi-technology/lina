@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v163';
+    window.__LINA_VER__ = 'v164';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -2906,7 +2906,7 @@
             cell.appendChild(h('span', 'tiny', th.label));
             sw.appendChild(cell);
         });
-        themeCard.insertBefore(h('div', 'label', lang() === 'en' ? 'Bride or groom look' : 'لوك العروسة أو العريس'), sw);
+        themeCard.appendChild(h('div', 'label', lang() === 'en' ? 'Bride or groom look' : 'لوك العروسة أو العريس'));
         themeCard.appendChild(sw);
         /* شكل الألوان: صفوف واضحة، والاختيار الحالي عليه علامة — وبيتزامن مع زرار الثيم في كل الشاشات */
         themeCard.appendChild(h('div', 'label', lang() === 'en' ? 'Colour look' : 'شكل الألوان'));
