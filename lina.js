@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v130';
+    window.__LINA_VER__ = 'v131';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -581,7 +581,8 @@
             document.body.classList.remove('has-docbar');
         }
         /* الصفحات القانونية بتتفتح من غير حساب: لازم تقدر تقرا الخصوصية والشروط قبل ما تعمل حساب */
-        var isLegal = (path === '/privacy' || path === '/terms' || path === '/delete');
+        /* لوحة المالك كمان مسار مفتوح من غير جلسة مستخدم: هي بتعمل بوابة لوحدها */
+        var isLegal = (path === '/privacy' || path === '/terms' || path === '/delete' || path === '/admin');
         if (!isLegal) {
             if (!S.profile && path !== '/start') path = '/start';
             if (S.profile && path === '/start') path = '/';
@@ -591,6 +592,8 @@
         var view = routes[root] || routes[''];
         var app = document.getElementById('app');
         var gateSess = getSession();
+        /* مسار لوحة المالك مالوش علاقة بجلسة المستخدم: بيدخل بهوية الإدمن لوحده */
+        if (path === '/admin') { renderAdmin(app); return; }
         if (!gateSess && !isLegal) { renderAuthGate(app); return; }
         setTimeout(function () { fixDateInputs(document); }, 0);
         if (gateSess && gateSess.userId) markCodeOk(gateSess.userId);
@@ -2557,6 +2560,10 @@
             gateBtn.addEventListener('click', function () { try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} render(); });
             accCard.appendChild(gateBtn);
         }
+        var chBtn = h('button', 'btn btn-soft btn-sm', lang() === 'en' ? 'Change password' : 'تغيير الباسورد');
+        chBtn.type = 'button';
+        chBtn.addEventListener('click', function () { openChangePassword(); });
+        if (session && session.email) accCard.appendChild(chBtn);
         root.appendChild(accCard);
 
         /* نوع الحساب: عريس / عروسة / تاجر — من غير ما يحتاج يعيد التسجيل */
@@ -5121,9 +5128,15 @@
                 gTable.appendChild(tr);
             });
             doc.appendChild(gTable);
-            var gRow = h('div', 'doc-row');
-            gRow.appendChild(h('b', '', (lang() === 'en' ? 'Gold total: ' : 'إجمالي المصوغات: ') + goldGrams + (lang() === 'en' ? ' g' : ' جرام') + (goldValue ? ' · ' + money(goldValue) + ' ' + cur() : '')));
-            doc.appendChild(gRow);
+            /* الإجمالي: الجرام بيتكتب بس لو فيه وزن متسجّل، عشان القايمة من غير أوزان متطلّعش «0 جرام» */
+            var gParts = [];
+            if (goldGrams > 0) gParts.push(goldGrams + (lang() === 'en' ? ' g' : ' جرام'));
+            if (goldValue) gParts.push(money(goldValue) + ' ' + cur());
+            if (gParts.length) {
+                var gRow = h('div', 'doc-row');
+                gRow.appendChild(h('b', '', (lang() === 'en' ? 'Gold total: ' : 'إجمالي المصوغات: ') + gParts.join(' · ')));
+                doc.appendChild(gRow);
+            }
         }
 
         var tot = totals();
@@ -7181,20 +7194,128 @@
         return en ? 'Could not open it. Try again in a moment.' : 'معرفناش نفتح. جرّب تاني بعد لحظة.';
     }
 
-    function renderAuthGate(app) {
-        var en = lang() === 'en';
-        var card = gateShell(app, en
-            ? 'Type your email and we send you a 6-digit code. No password at all.'
-            : 'اكتب إيميلك وهنبعتلك كود 6 أرقام. مفيش باسورد خالص.');
+    /* ---------------- بوابة الدخول: اسم وباسورد، تسجيل جديد بكود إيميل، واستعادة الباسورد ---------------- */
 
-        var email = textInput(t('email'), 'email', 'you@example.com');
-        email.input.setAttribute('autocomplete', 'email');
-        email.input.setAttribute('inputmode', 'email');
-        card.appendChild(email.wrap);
+    function authFn(body) {
+        return fetch(SUPABASE_URL + '/functions/v1/lina-auth', {
+            method: 'POST',
+            headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        }).then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); });
+    }
+
+    function takenMessage(field) {
+        var en = lang() === 'en';
+        if (field === 'name') return en ? 'That name is already taken. Pick another name.' : 'الاسم ده متسجّل قبل كده. جرّب اسم تاني.';
+        if (field === 'phone') return en ? 'That phone number is already registered. Use another number.' : 'رقم الموبايل ده متسجّل قبل كده. استخدم رقم تاني.';
+        if (field === 'email') return en ? 'That email is already registered. Use another email.' : 'الإيميل ده متسجّل قبل كده. استخدم إيميل تاني.';
+        return en ? 'Something is already taken. Try different details.' : 'في حاجة من البيانات متسجّلة قبل كده. جرّب بيانات تانية.';
+    }
+
+    function authErrorText(res) {
+        var en = lang() === 'en';
+        var b = (res && res.body) || {};
+        if (b.error === 'taken') return takenMessage(b.field);
+        if (b.error === 'invalid') return en ? 'The name or the password is wrong. Try again.' : 'الاسم أو الباسورد غلط. جرّب تاني.';
+        if (b.error === 'set-password') return en ? 'This account has no password yet. Use "Forgot password" to set one.' : 'الحساب ده لسه من غير باسورد. استخدم «نسيت الباسورد» وتحط واحد.';
+        if (b.error === 'no-account') return en ? 'No account with that email.' : 'مفيش حساب بالإيميل ده.';
+        if (b.error === 'code') return en ? 'That code is not right. Check the email again.' : 'الكود مش مظبوط. راجع الرسالة تاني.';
+        if (b.error === 'expired') return en ? 'The code expired. Send a new one.' : 'الكود انتهى. ابعت واحد جديد.';
+        if (b.error === 'name') return en ? 'Write your name (at least 2 letters).' : 'اكتب اسمك (حرفين على الأقل).';
+        if (b.error === 'phone') return en ? 'Write a correct phone number.' : 'اكتب رقم موبايل صح.';
+        if (b.error === 'email') return en ? 'Write a correct email.' : 'اكتب إيميل صح.';
+        if (b.error === 'password' || b.error === 'fields') return en ? 'The password must be 8 characters or more.' : 'الباسورد لازم 8 حروف أو أكتر.';
+        if (res && res.status === 401) return en ? 'The name or the password is wrong. Try again.' : 'الاسم أو الباسورد غلط. جرّب تاني.';
+        return en ? 'Something went wrong. Try again in a moment.' : 'في حاجة حصلت. جرّب تاني بعد لحظة.';
+    }
+
+    function gateLink(text, onClick) {
+        var a = h('button', 'btn btn-ghost btn-wide', text);
+        a.type = 'button';
+        a.addEventListener('click', onClick);
+        return a;
+    }
+
+    function busy(btn, on, labelIdle, labelBusy) {
+        btn.disabled = !!on;
+        btn.style.opacity = on ? '.6' : '1';
+        btn.textContent = on ? labelBusy : labelIdle;
+    }
+
+    /* شاشة الدخول: اسم وباسورد */
+    function renderSignIn(app, note) {
+        var en = lang() === 'en';
+        var card = gateShell(app, en ? 'Sign in with your name and your password.' : 'ادخل باسمك والباسورد بتاعك.');
+        if (note) card.appendChild(h('p', 'tiny', note));
+
+        var nm = textInput(en ? 'Your name' : 'اسمك', 'text', en ? 'Your name on Lina' : 'اسمك على لينا');
+        nm.input.setAttribute('autocomplete', 'username');
+        card.appendChild(nm.wrap);
+        var pw = textInput(en ? 'Password' : 'الباسورد', 'password', '');
+        pw.input.setAttribute('autocomplete', 'current-password');
+        card.appendChild(pw.wrap);
+
         var err = h('p', 'error', '');
         card.appendChild(err);
 
-        /* موافقة صريحة قبل إنشاء الحساب: الإيميل بيعمل حساب على السيرفر أول ما الكود يتبعت */
+        var go = h('button', 'btn btn-wide', en ? 'Open my list' : 'افتح قايمتي');
+        go.type = 'button';
+        card.appendChild(go);
+
+        function submit() {
+            err.textContent = '';
+            var name = nm.input.value.trim();
+            var password = pw.input.value;
+            if (name.length < 2 || !password) {
+                err.textContent = en ? 'Write your name and your password.' : 'اكتب اسمك والباسورد.';
+                return;
+            }
+            busy(go, true, en ? 'Open my list' : 'افتح قايمتي', en ? 'Opening…' : 'بنفتح…');
+            authFn({ action: 'login', name: name, password: password }).then(function (res) {
+                busy(go, false, en ? 'Open my list' : 'افتح قايمتي', en ? 'Opening…' : 'بنفتح…');
+                var sess = res.body && res.body.session;
+                if (res.status === 200 && sess && sess.access_token) {
+                    storeSession(sess);
+                    reloadState();
+                    return;
+                }
+                err.textContent = authErrorText(res);
+            }).catch(function () {
+                busy(go, false, en ? 'Open my list' : 'افتح قايمتي', en ? 'Opening…' : 'بنفتح…');
+                err.textContent = en ? 'Cannot reach the server.' : 'مش قادر أوصل للسيرفر';
+            });
+        }
+        go.addEventListener('click', submit);
+        pw.input.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+
+        card.appendChild(h('div', 'gate-div'));
+        card.appendChild(gateLink(en ? 'New here? Create an account' : 'أول مرة؟ اعمل حساب', function () { renderAuthGate(app, 'register'); }));
+        card.appendChild(gateLink(en ? 'Forgot password?' : 'نسيت الباسورد؟', function () { renderAuthGate(app, 'forgot'); }));
+    }
+
+    /* تسجيل جديد: اسم، موبايل، إيميل، باسورد */
+    function renderRegister(app) {
+        var en = lang() === 'en';
+        var card = gateShell(app, en ? 'Make your account: your name, your phone, your email, and a password.' : 'اعمل حسابك: اسمك وموبايلك وإيميلك وباسورد.');
+
+        var nm = textInput(en ? 'Your name' : 'اسمك', 'text', en ? 'Your name on Lina' : 'اسمك على لينا');
+        nm.input.setAttribute('autocomplete', 'name');
+        card.appendChild(nm.wrap);
+        var ph = textInput(en ? 'Mobile number' : 'رقم الموبايل', 'tel', '01xxxxxxxxx');
+        ph.input.setAttribute('autocomplete', 'tel');
+        ph.input.setAttribute('inputmode', 'tel');
+        card.appendChild(ph.wrap);
+        var em = textInput(en ? 'Email' : 'الإيميل', 'email', 'you@example.com');
+        em.input.setAttribute('autocomplete', 'email');
+        em.input.setAttribute('inputmode', 'email');
+        card.appendChild(em.wrap);
+        var pw = textInput(en ? 'Password (8 characters or more)' : 'الباسورد (8 حروف أو أكتر)', 'password', '');
+        pw.input.setAttribute('autocomplete', 'new-password');
+        card.appendChild(pw.wrap);
+
+        var err = h('p', 'error', '');
+        card.appendChild(err);
+
         var consentRow = h('label', 'consent-row');
         var consentBox = h('input');
         consentBox.type = 'checkbox';
@@ -7208,61 +7329,61 @@
         consentRow.appendChild(consentText);
         card.appendChild(consentRow);
 
-        var sendBtn = h('button', 'btn btn-wide', en ? 'Send me the code' : 'ابعتلي الكود');
-        sendBtn.type = 'button';
-        card.appendChild(sendBtn);
-        function paintSend() {
-            sendBtn.disabled = !consentBox.checked;
-            sendBtn.style.opacity = consentBox.checked ? '1' : '.55';
-        }
-        paintSend();
-        consentBox.addEventListener('change', function () { err.textContent = ''; paintSend(); });
-        card.appendChild(h('p', 'tiny', en
-            ? 'First time? The account is made by itself the first time you type your email. Nothing to fill in. We save the date you agreed on this device.'
-            : 'أول مرة؟ الحساب بيتعمل لوحده أول ما تكتب إيميلك. مفيش أي حاجة تملأها. بنحفظ تاريخ موافقتك على الجهاز ده.'));
+        var go = h('button', 'btn btn-wide', en ? 'Create my account' : 'اعمل حسابي');
+        go.type = 'button';
+        card.appendChild(go);
 
-        sendBtn.addEventListener('click', function () {
+        function paint() {
+            go.disabled = !consentBox.checked;
+            go.style.opacity = consentBox.checked ? '1' : '.55';
+        }
+        paint();
+        consentBox.addEventListener('change', function () { err.textContent = ''; paint(); });
+
+        go.addEventListener('click', function () {
             err.textContent = '';
-            var em = email.input.value.trim();
-            if (!em || em.indexOf('@') < 1 || em.indexOf('.') < 0) {
-                err.textContent = en ? 'Write your email properly first.' : 'اكتب إيميلك صح الأول.';
-                return;
-            }
+            var name = nm.input.value.trim();
+            var phone = ph.input.value.trim();
+            var email = em.input.value.trim();
+            var password = pw.input.value;
+            if (name.length < 2) { err.textContent = en ? 'Write your name.' : 'اكتب اسمك.'; return; }
+            if (phone.replace(/\D/g, '').length < 8) { err.textContent = en ? 'Write a correct phone number.' : 'اكتب رقم موبايل صح.'; return; }
+            if (email.indexOf('@') < 1 || email.indexOf('.') < 0) { err.textContent = en ? 'Write a correct email.' : 'اكتب إيميل صح.'; return; }
+            if (password.length < 8) { err.textContent = en ? 'The password must be 8 characters or more.' : 'الباسورد لازم 8 حروف أو أكتر.'; return; }
             if (!consentBox.checked) {
-                err.textContent = en
-                    ? 'Tick the box to agree to the privacy policy and the terms first.'
-                    : 'علّم على المربع الأول إنك موافق على سياسة الخصوصية والشروط.';
+                err.textContent = en ? 'Tick the box to agree to the privacy policy and the terms first.' : 'علّم على المربع الأول إنك موافق على سياسة الخصوصية والشروط.';
                 return;
             }
-            sendBtn.disabled = true;
-            sendBtn.textContent = en ? 'Sending…' : 'بنبعت…';
-            otpRequest(em).then(function (data) {
-                paintSend();
-                sendBtn.textContent = en ? 'Send me the code' : 'ابعتلي الكود';
-                if (data && data.ok) {
+            busy(go, true, en ? 'Create my account' : 'اعمل حسابي', en ? 'Creating…' : 'بنعمل الحساب…');
+            authFn({ action: 'register', name: name, phone: phone, email: email, password: password }).then(function (res) {
+                busy(go, false, en ? 'Create my account' : 'اعمل حسابي', en ? 'Creating…' : 'بنعمل الحساب…');
+                if (res.status === 200 && res.body && res.body.ok) {
                     try {
                         var pack = legalPack();
                         S.settings = S.settings || {};
-                        S.settings.consent = { v: pack.version || '1.0', at: new Date().toISOString(), email: em };
+                        S.settings.consent = { v: pack.version || '1.0', at: new Date().toISOString(), email: email };
                         save();
                     } catch (e) { /* ignore */ }
-                    renderCodeGate(app, { email: em, throttled: !!data.throttled });
+                    renderAuthGate(app, 'verify', { name: name, email: email, password: password });
                     return;
                 }
-                err.textContent = en ? 'Could not send the code. Try again in a moment.' : 'معرفناش نبعت الكود. جرّب تاني بعد لحظة.';
+                err.textContent = authErrorText(res);
             }).catch(function () {
-                paintSend();
-                sendBtn.textContent = en ? 'Send me the code' : 'ابعتلي الكود';
+                busy(go, false, en ? 'Create my account' : 'اعمل حسابي', en ? 'Creating…' : 'بنعمل الحساب…');
                 err.textContent = en ? 'Cannot reach the server.' : 'مش قادر أوصل للسيرفر';
             });
         });
+
+        card.appendChild(h('div', 'gate-div'));
+        card.appendChild(gateLink(en ? 'I already have an account' : 'عندي حساب بالفعل', function () { renderAuthGate(app, 'signin'); }));
     }
 
-    function renderCodeGate(app, sess) {
+    /* كود التحقق بعد التسجيل */
+    function renderVerify(app, ctx) {
         var en = lang() === 'en';
-        var emailAddr = (sess && sess.email) || '';
-        var card = gateShell(app, (en ? 'We sent a 6-digit code to ' : 'بعتنا كود 6 أرقام على ')
-            + emailAddr + (en ? '. Type it to open your list.' : '. اكتبه عشان تفتح قايمتك.'));
+        var email = (ctx && ctx.email) || '';
+        var card = gateShell(app, (en ? 'We sent a 6-digit code to ' : 'بعتنا كود 6 أرقام على ') + email
+            + (en ? '. Type it to confirm your email.' : '. اكتبه عشان نتأكد من إيميلك.'));
 
         var ci = textInput(en ? 'The 6-digit code' : 'الكود (6 أرقام)', 'text', '123456');
         ci.input.setAttribute('inputmode', 'numeric');
@@ -7271,73 +7392,367 @@
         card.appendChild(ci.wrap);
         var err = h('p', 'error', '');
         card.appendChild(err);
-
-        var okBtn = h('button', 'btn btn-wide', en ? 'Open my list' : 'افتح قايمتي');
-        okBtn.type = 'button';
-        card.appendChild(okBtn);
-        var pasteBtn = h('button', 'btn btn-soft btn-wide', en ? 'Paste the code from the email' : 'الصق الكود من الرسالة');
-        pasteBtn.type = 'button';
-        card.appendChild(pasteBtn);
-        var resend = h('button', 'btn btn-ghost btn-wide', en ? 'Send a new code' : 'ابعت كود جديد');
+        var ok = h('button', 'btn btn-wide', en ? 'Confirm the code' : 'أكّد الكود');
+        ok.type = 'button';
+        card.appendChild(ok);
+        var resend = h('button', 'btn btn-soft btn-wide', en ? 'Send a new code' : 'ابعت كود جديد');
         resend.type = 'button';
         card.appendChild(resend);
-        var out = h('button', 'btn btn-ghost btn-wide', en ? 'Not me - another email' : 'مش أنا — إيميل تاني');
-        out.type = 'button';
-        card.appendChild(out);
-        out.addEventListener('click', function () { renderAuthGate(app); });
         var status = h('p', 'tiny', '');
         card.appendChild(status);
 
-        pasteBtn.addEventListener('click', function () {
-            if (!navigator.clipboard || !navigator.clipboard.readText) {
-                status.textContent = en ? 'Copy the code and paste it in the box.' : 'انسخ الكود والصقه في الخانة.';
-                return;
-            }
-            navigator.clipboard.readText().then(function (txt) {
-                var digits = String(txt || '').replace(/\D/g, '').slice(0, 6);
-                if (!digits) { status.textContent = en ? 'Nothing in the clipboard.' : 'مفيش كود في الكليبورد.'; return; }
-                ci.input.value = digits;
-                status.textContent = '';
-            }).catch(function () {
-                status.textContent = en ? 'Copy the code and paste it in the box.' : 'انسخ الكود والصقه في الخانة.';
-            });
-        });
-
-        okBtn.addEventListener('click', function () {
+        ok.addEventListener('click', function () {
             err.textContent = '';
             var code = String(ci.input.value || '').replace(/\D/g, '');
             if (code.length !== 6) { err.textContent = en ? 'The code is 6 digits.' : 'الكود 6 أرقام.'; return; }
-            okBtn.disabled = true;
-            loginFn({ action: 'verify', email: emailAddr, code: code })
-                .then(function (res) {
-                    var session = res.body && res.body.session;
-                    if (res.status === 200 && session && session.access_token) {
-                        storeSession(session);
-                        markCodeOk(session.user && session.user.id ? session.user.id : '');
-                        reloadState();
-                        return;
-                    }
-                    err.textContent = codeMessage(res.body && res.body.error);
-                })
-                .catch(function () { err.textContent = en ? 'Cannot reach the server.' : 'مش قادر أوصل للسيرفر'; })
-                .then(function () { okBtn.disabled = false; });
+            busy(ok, true, en ? 'Confirm the code' : 'أكّد الكود', en ? 'Checking…' : 'بنراجع…');
+            loginFn({ action: 'verify', email: email, code: code }).then(function (res) {
+                busy(ok, false, en ? 'Confirm the code' : 'أكّد الكود', en ? 'Checking…' : 'بنراجع…');
+                var session = res.body && res.body.session;
+                if (res.status === 200 && session && session.access_token) {
+                    authFn({ action: 'activate', email: email }).catch(function () {});
+                    storeSession(session);
+                    reloadState();
+                    return;
+                }
+                err.textContent = codeMessage(res.body && res.body.error);
+            }).catch(function () {
+                busy(ok, false, en ? 'Confirm the code' : 'أكّد الكود', en ? 'Checking…' : 'بنراجع…');
+                err.textContent = en ? 'Cannot reach the server.' : 'مش قادر أوصل للسيرفر';
+            });
         });
 
         resend.addEventListener('click', function () {
             resend.disabled = true;
             status.textContent = en ? 'Sending…' : 'بنبعت…';
-            otpRequest(emailAddr).then(function (data) {
+            otpRequest(email).then(function (data) {
                 status.textContent = (data && data.ok)
-                    ? (data.throttled
-                        ? (en ? 'A code went out a moment ago. Check your email.' : 'في كود اتبعت قبل لحظة. بص على إيميلك.')
-                        : (en ? 'A new code is on its way.' : 'بعتنا كود جديد.'))
+                    ? (en ? 'A new code is on its way.' : 'بعتنا كود جديد.')
                     : (en ? 'Could not send the code.' : 'معرفناش نبعت الكود.');
-            }).catch(function () {
-                status.textContent = en ? 'Could not send the code.' : 'معرفناش نبعت الكود.';
-            }).then(function () { resend.disabled = false; });
+            }).catch(function () { status.textContent = en ? 'Could not send the code.' : 'معرفناش نبعت الكود.'; })
+              .then(function () { resend.disabled = false; });
         });
 
-        out.addEventListener('click', function () { signOut(); });
+        card.appendChild(h('div', 'gate-div'));
+        card.appendChild(gateLink(en ? 'Back to sign in' : 'رجوع للدخول', function () { renderAuthGate(app, 'signin'); }));
+    }
+
+    /* نسيت الباسورد: إيميل، وبعدها كود وباسورد جديد */
+    function renderForgot(app) {
+        var en = lang() === 'en';
+        var card = gateShell(app, en ? 'Write your email and we send you a code to set a new password.' : 'اكتب إيميلك وهنبعتلك كود تحط بيه باسورد جديد.');
+        var em = textInput(en ? 'Email' : 'الإيميل', 'email', 'you@example.com');
+        em.input.setAttribute('autocomplete', 'email');
+        em.input.setAttribute('inputmode', 'email');
+        card.appendChild(em.wrap);
+        var err = h('p', 'error', '');
+        card.appendChild(err);
+        var go = h('button', 'btn btn-wide', en ? 'Send me a code' : 'ابعتلي كود');
+        go.type = 'button';
+        card.appendChild(go);
+
+        go.addEventListener('click', function () {
+            err.textContent = '';
+            var email = em.input.value.trim();
+            if (email.indexOf('@') < 1 || email.indexOf('.') < 0) { err.textContent = en ? 'Write your email properly first.' : 'اكتب إيميلك صح الأول.'; return; }
+            busy(go, true, en ? 'Send me a code' : 'ابعتلي كود', en ? 'Sending…' : 'بنبعت…');
+            authFn({ action: 'reset-send', email: email }).then(function (res) {
+                busy(go, false, en ? 'Send me a code' : 'ابعتلي كود', en ? 'Sending…' : 'بنبعت…');
+                if (res.status === 200 && res.body && res.body.ok) { renderAuthGate(app, 'newpw', { email: email }); return; }
+                err.textContent = authErrorText(res);
+            }).catch(function () {
+                busy(go, false, en ? 'Send me a code' : 'ابعتلي كود', en ? 'Sending…' : 'بنبعت…');
+                err.textContent = en ? 'Cannot reach the server.' : 'مش قادر أوصل للسيرفر';
+            });
+        });
+
+        card.appendChild(h('div', 'gate-div'));
+        card.appendChild(gateLink(en ? 'Back to sign in' : 'رجوع للدخول', function () { renderAuthGate(app, 'signin'); }));
+    }
+
+    /* باسورد جديد بكود الإيميل */
+    function renderNewPassword(app, ctx) {
+        var en = lang() === 'en';
+        var email = (ctx && ctx.email) || '';
+        var card = gateShell(app, (en ? 'We sent a code to ' : 'بعتنا كود على ') + email
+            + (en ? '. Type it and pick a new password.' : '. اكتبه واختار باسورد جديد.'));
+        var ci = textInput(en ? 'The 6-digit code' : 'الكود (6 أرقام)', 'text', '123456');
+        ci.input.setAttribute('inputmode', 'numeric');
+        ci.input.setAttribute('autocomplete', 'one-time-code');
+        ci.input.maxLength = 6;
+        card.appendChild(ci.wrap);
+        var pw = textInput(en ? 'New password (8 characters or more)' : 'الباسورد الجديد (8 حروف أو أكتر)', 'password', '');
+        pw.input.setAttribute('autocomplete', 'new-password');
+        card.appendChild(pw.wrap);
+        var err = h('p', 'error', '');
+        card.appendChild(err);
+        var go = h('button', 'btn btn-wide', en ? 'Save the password' : 'احفظ الباسورد');
+        go.type = 'button';
+        card.appendChild(go);
+        var resend = h('button', 'btn btn-ghost btn-wide', en ? 'Send a new code' : 'ابعت كود جديد');
+        resend.type = 'button';
+        card.appendChild(resend);
+
+        go.addEventListener('click', function () {
+            err.textContent = '';
+            var code = String(ci.input.value || '').replace(/\D/g, '');
+            var password = pw.input.value;
+            if (code.length !== 6) { err.textContent = en ? 'The code is 6 digits.' : 'الكود 6 أرقام.'; return; }
+            if (password.length < 8) { err.textContent = en ? 'The password must be 8 characters or more.' : 'الباسورد لازم 8 حروف أو أكتر.'; return; }
+            busy(go, true, en ? 'Save the password' : 'احفظ الباسورد', en ? 'Saving…' : 'بنحفظ…');
+            authFn({ action: 'set-password', email: email, code: code, password: password }).then(function (res) {
+                busy(go, false, en ? 'Save the password' : 'احفظ الباسورد', en ? 'Saving…' : 'بنحفظ…');
+                if (res.status === 200 && res.body && res.body.ok) {
+                    var sess = res.body.session;
+                    if (sess && sess.access_token) { storeSession(sess); reloadState(); return; }
+                    renderAuthGate(app, 'signin', en ? 'The password is saved. Sign in with it now.' : 'الباسورد اتحفظ. ادخل بيه دلوقتي.');
+                    return;
+                }
+                err.textContent = authErrorText(res);
+            }).catch(function () {
+                busy(go, false, en ? 'Save the password' : 'احفظ الباسورد', en ? 'Saving…' : 'بنحفظ…');
+                err.textContent = en ? 'Cannot reach the server.' : 'مش قادر أوصل للسيرفر';
+            });
+        });
+
+        resend.addEventListener('click', function () {
+            resend.disabled = true;
+            authFn({ action: 'reset-send', email: email }).then(function () {
+                err.textContent = '';
+            }).catch(function () {}).then(function () { resend.disabled = false; });
+        });
+
+        card.appendChild(h('div', 'gate-div'));
+        card.appendChild(gateLink(en ? 'Back to sign in' : 'رجوع للدخول', function () { renderAuthGate(app, 'signin'); }));
+    }
+
+    /* تغيير الباسورد من جوه التطبيق: كود على الإيميل وبعدها باسورد جديد */
+    function openChangePassword() {
+        var en = lang() === 'en';
+        var sess = getSession();
+        openSheet(en ? 'Change password' : 'تغيير الباسورد', function (sheet, close) {
+            var em = textInput(en ? 'Your email' : 'إيميلك', 'email', 'you@example.com');
+            em.input.value = (sess && sess.email) || '';
+            em.input.setAttribute('inputmode', 'email');
+            sheet.appendChild(em.wrap);
+            var hint = h('p', 'tiny', en
+                ? 'We send a 6-digit code to this email, then you pick a new password.'
+                : 'هنبعت كود 6 أرقام على الإيميل ده، وبعدها تختار باسورد جديد.');
+            sheet.appendChild(hint);
+            var err = h('p', 'error', '');
+            sheet.appendChild(err);
+            var sendBtn = h('button', 'btn btn-wide', en ? 'Send me a code' : 'ابعتلي كود');
+            sendBtn.type = 'button';
+            sheet.appendChild(sendBtn);
+
+            var codeBox = null, pwBox = null, saveBtn = null;
+            var extra = h('div', 'stack');
+            sheet.appendChild(extra);
+
+            sendBtn.addEventListener('click', function () {
+                err.textContent = '';
+                var email = em.input.value.trim();
+                if (email.indexOf('@') < 1 || email.indexOf('.') < 0) { err.textContent = en ? 'Write your email properly first.' : 'اكتب إيميلك صح الأول.'; return; }
+                busy(sendBtn, true, en ? 'Send me a code' : 'ابعتلي كود', en ? 'Sending…' : 'بنبعت…');
+                authFn({ action: 'reset-send', email: email }).then(function (res) {
+                    busy(sendBtn, false, en ? 'Send me a code' : 'ابعتلي كود', en ? 'Sending…' : 'بنبعت…');
+                    if (!(res.status === 200 && res.body && res.body.ok)) { err.textContent = authErrorText(res); return; }
+                    hint.textContent = en ? 'We sent a code to ' + email + '. Type it below.' : 'بعتنا كود على ' + email + '. اكتبه تحت.';
+                    if (codeBox) return;
+                    codeBox = textInput(en ? 'The 6-digit code' : 'الكود (6 أرقام)', 'text', '123456');
+                    codeBox.input.setAttribute('inputmode', 'numeric');
+                    codeBox.input.maxLength = 6;
+                    extra.appendChild(codeBox.wrap);
+                    pwBox = textInput(en ? 'New password (8 characters or more)' : 'الباسورد الجديد (8 حروف أو أكتر)', 'password', '');
+                    pwBox.input.setAttribute('autocomplete', 'new-password');
+                    extra.appendChild(pwBox.wrap);
+                    saveBtn = h('button', 'btn btn-wide', en ? 'Save the password' : 'احفظ الباسورد');
+                    saveBtn.type = 'button';
+                    extra.appendChild(saveBtn);
+                    saveBtn.addEventListener('click', function () {
+                        err.textContent = '';
+                        var code = String(codeBox.input.value || '').replace(/\D/g, '');
+                        var password = pwBox.input.value;
+                        if (code.length !== 6) { err.textContent = en ? 'The code is 6 digits.' : 'الكود 6 أرقام.'; return; }
+                        if (password.length < 8) { err.textContent = en ? 'The password must be 8 characters or more.' : 'الباسورد لازم 8 حروف أو أكتر.'; return; }
+                        busy(saveBtn, true, en ? 'Save the password' : 'احفظ الباسورد', en ? 'Saving…' : 'بنحفظ…');
+                        authFn({ action: 'set-password', email: email, code: code, password: password }).then(function (r2) {
+                            busy(saveBtn, false, en ? 'Save the password' : 'احفظ الباسورد', en ? 'Saving…' : 'بنحفظ…');
+                            if (r2.status === 200 && r2.body && r2.body.ok) {
+                                if (r2.body.session && r2.body.session.access_token) storeSession(r2.body.session);
+                                toast(en ? 'Password changed' : 'الباسورد اتغيّر');
+                                close();
+                                render();
+                                return;
+                            }
+                            err.textContent = authErrorText(r2);
+                        }).catch(function () {
+                            busy(saveBtn, false, en ? 'Save the password' : 'احفظ الباسورد', en ? 'Saving…' : 'بنحفظ…');
+                            err.textContent = en ? 'Cannot reach the server.' : 'مش قادر أوصل للسيرفر';
+                        });
+                    });
+                }).catch(function () {
+                    busy(sendBtn, false, en ? 'Send me a code' : 'ابعتلي كود', en ? 'Sending…' : 'بنبعت…');
+                    err.textContent = en ? 'Cannot reach the server.' : 'مش قادر أوصل للسيرفر';
+                });
+            });
+        });
+    }
+
+    function renderAuthGate(app, mode, ctx) {
+        mode = mode || 'signin';
+        if (mode === 'register') return renderRegister(app);
+        if (mode === 'verify') return renderVerify(app, ctx);
+        if (mode === 'forgot') return renderForgot(app);
+        if (mode === 'newpw') return renderNewPassword(app, ctx);
+        return renderSignIn(app, ctx && ctx.note);
+    }
+
+    /* ---------------- لوحة المالك: هوية مستقلة على مسار #/admin ---------------- */
+
+    var ADMIN_TOK = 'lina.admin.tok';
+
+    function adminFn(body) {
+        return fetch(SUPABASE_URL + '/functions/v1/lina-admin', {
+            method: 'POST',
+            headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        }).then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); });
+    }
+
+    function adminToken() {
+        try { return localStorage.getItem(ADMIN_TOK) || ''; } catch (e) { return ''; }
+    }
+
+    function adminOut() {
+        try { localStorage.removeItem(ADMIN_TOK); } catch (e) { /* ignore */ }
+        render();
+    }
+
+    function num(n) {
+        try { return Number(n || 0).toLocaleString(lang() === 'en' ? 'en-US' : 'ar-EG'); } catch (e) { return String(n || 0); }
+    }
+
+    function renderAdmin(app) {
+        var en = lang() === 'en';
+        app.innerHTML = '';
+        var wrap = h('div', 'gate');
+        var head = h('div', 'gate-brand');
+        var lg = h('img', 'gate-logo');
+        lg.src = './icons/icon-192.png';
+        lg.alt = 'Lina';
+        head.appendChild(lg);
+        head.appendChild(h('div', 'gate-name', en ? 'Lina admin' : 'لوحة لينا'));
+        wrap.appendChild(head);
+        app.appendChild(wrap);
+        var box = h('div', 'stack');
+        wrap.appendChild(box);
+        var tok = adminToken();
+
+        if (!tok) {
+            var card = h('div', 'card stack');
+            card.appendChild(h('p', 'muted', en ? 'Owner sign-in. This page is not for app accounts.' : 'دخول المالك. الصفحة دي مش لحسابات التطبيق.'));
+            var em = textInput(en ? 'Email' : 'الإيميل', 'email', 'admin@lina.app');
+            em.input.setAttribute('autocomplete', 'username');
+            card.appendChild(em.wrap);
+            var pw = textInput(en ? 'Password' : 'الباسورد', 'password', '');
+            pw.input.setAttribute('autocomplete', 'current-password');
+            card.appendChild(pw.wrap);
+            var err = h('p', 'error', '');
+            card.appendChild(err);
+            var go = h('button', 'btn btn-wide', en ? 'Sign in' : 'دخول');
+            go.type = 'button';
+            card.appendChild(go);
+            box.appendChild(card);
+            go.addEventListener('click', function () {
+                err.textContent = '';
+                busy(go, true, en ? 'Sign in' : 'دخول', en ? 'Checking…' : 'بنراجع…');
+                adminFn({ action: 'login', email: em.input.value.trim(), password: pw.input.value }).then(function (res) {
+                    busy(go, false, en ? 'Sign in' : 'دخول', en ? 'Checking…' : 'بنراجع…');
+                    if (res.status === 200 && res.body && res.body.token) {
+                        try { localStorage.setItem(ADMIN_TOK, res.body.token); } catch (e) { /* ignore */ }
+                        render();
+                        return;
+                    }
+                    err.textContent = en ? 'Wrong email or password.' : 'الإيميل أو الباسورد غلط.';
+                }).catch(function () {
+                    busy(go, false, en ? 'Sign in' : 'دخول', en ? 'Checking…' : 'بنراجع…');
+                    err.textContent = en ? 'Cannot reach the server.' : 'مش قادر أوصل للسيرفر';
+                });
+            });
+            return;
+        }
+
+        var loading = h('p', 'muted', en ? 'Loading…' : 'بنحمّل…');
+        box.appendChild(loading);
+        adminFn({ action: 'panel', token: tok }).then(function (res) {
+            if (res.status === 401) { adminOut(); return; }
+            if (!(res.status === 200 && res.body && res.body.ok)) {
+                loading.textContent = en ? 'Could not load the panel.' : 'معرفناش نحمّل اللوحة.';
+                return;
+            }
+            var d = res.body;
+            var n = d.numbers || {};
+            box.innerHTML = '';
+            var numCard = h('div', 'card stack');
+            numCard.appendChild(h('h2', '', en ? 'Numbers' : 'الأرقام'));
+            var grid = h('div', 'stack');
+            var pairs = [
+                [en ? 'Accounts' : 'الحسابات', n.accounts],
+                [en ? 'Profiles' : 'الملفات', n.profiles],
+                [en ? 'Lists' : 'القوايم', n.links],
+                [en ? 'Items' : 'البنود', n.items],
+                [en ? 'Stores' : 'المتاجر', n.shops],
+                [en ? 'Products' : 'المنتجات', n.products],
+                [en ? 'Messages and suggestions' : 'الرسائل والاقتراحات', n.feedback],
+                [en ? 'Deletion requests' : 'طلبات الحذف', n.deletion_requests],
+                [en ? 'Deletions done' : 'حذف اتنفّذ', n.deletions_done],
+                [en ? 'Invoice files' : 'ملفات الفواتير', n.storage_files],
+                [en ? 'Storage used' : 'مساحة مستخدمة', (Math.round((Number(n.storage_bytes) || 0) / 1024 / 1024 * 10) / 10) + ' MB']
+            ];
+            pairs.forEach(function (pr) {
+                var row = h('div', 'row');
+                var l = h('div', 'muted', pr[0]);
+                var v = h('b', '', typeof pr[1] === 'number' ? num(pr[1]) : String(pr[1]));
+                row.appendChild(l); row.appendChild(v);
+                grid.appendChild(row);
+            });
+            numCard.appendChild(grid);
+            box.appendChild(numCard);
+
+            function listCard(title, rows, mapRow) {
+                var c = h('div', 'card stack');
+                c.appendChild(h('h2', '', title));
+                if (!rows || !rows.length) { c.appendChild(h('p', 'muted', en ? 'Nothing yet.' : 'مفيش حاجة لسه.')); return c; }
+                rows.forEach(function (r) {
+                    var line = h('div', 'tiny', mapRow(r) || '');
+                    line.setAttribute('dir', 'auto');
+                    c.appendChild(line);
+                });
+                return c;
+            }
+            var recent = d.recent || {};
+            box.appendChild(listCard(en ? 'Newest accounts' : 'أحدث الحسابات', recent.accounts, function (u) {
+                return (u.email || '') + ' — ' + String(u.created_at || '').slice(0, 10);
+            }));
+            box.appendChild(listCard(en ? 'Messages and suggestions' : 'الرسائل والاقتراحات', recent.feedback, function (f) {
+                return (f.kind || '') + ': ' + String(f.body || '').slice(0, 120) + ' — ' + String(f.created_at || '').slice(0, 10);
+            }));
+            box.appendChild(listCard(en ? 'Deletion requests' : 'طلبات الحذف', recent.deletions, function (x) {
+                var state = x.done_at ? (en ? 'done' : 'اتنفّذ') : (x.cancelled_at ? (en ? 'cancelled' : 'اتلغى') : (en ? 'waiting' : 'منتظر'));
+                return (x.email || '') + ' — ' + state + ' — ' + String(x.created_at || '').slice(0, 10);
+            }));
+            box.appendChild(listCard(en ? 'Newest stores' : 'أحدث المتاجر', recent.shops, function (sh) {
+                return (sh.name || '') + (sh.published ? '' : (en ? ' (not published)' : ' (مش منشور)')) + ' — ' + String(sh.created_at || '').slice(0, 10);
+            }));
+
+            var out = h('button', 'btn btn-ghost btn-wide', en ? 'Sign out of the panel' : 'خروج من اللوحة');
+            out.type = 'button';
+            out.addEventListener('click', function () { adminFn({ action: 'logout', token: tok }).catch(function () {}); adminOut(); });
+            box.appendChild(out);
+        }).catch(function () {
+            loading.textContent = en ? 'Cannot reach the server.' : 'مش قادر أوصل للسيرفر';
+        });
     }
 
     /* ---------------- boot ---------------- */
