@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v153';
+    window.__LINA_VER__ = 'v154';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -249,6 +249,7 @@
             base.deedReviewedSig = parsed.deedReviewedSig || '';
             base.journey = parsed.journey || {};
             base.budgetLines = parsed.budgetLines || [];
+            base.hypoBudget = Number(parsed.hypoBudget) || 0;
             return base;
         } catch (e) {
             return defaults();
@@ -2322,8 +2323,8 @@
         var en = lang() === 'en';
         root.appendChild(h('h1', '', en ? 'The budget' : 'الميزانية'));
         root.appendChild(h('p', 'muted', en
-            ? 'Split the wedding budget by line, and see for each line what you planned and what you actually paid.'
-            : 'قسّم ميزانية الفرح على البنود، وشوف كل بند مخطط له كام ودفعت فيه كام فعلاً.'));
+            ? 'Your real money is the card on top. Under it is a hypothetical budget you can spread over the items to see what fits.'
+            : 'فلوسك الحقيقية هي الكارت اللي فوق. وتحته ميزانية افتراضية تقدر توزّعها على البنود وتشوف فلوسك هتكمل ولا لأ.'));
         if (!Array.isArray(S.budgetLines) || !S.budgetLines.length) {
             S.budgetLines = budgetDefaults();
             save();
@@ -2334,7 +2335,8 @@
             return blines.reduce(function (a, l) { return a + (Number(l[key]) || 0); }, 0);
         }
 
-        var fullBudget = Number(S.budget) || 0;
+        var realCash = Number(S.budget) || 0;
+        var fullBudget = Number(S.hypoBudget) || 0;
         var planned = sumOf('plan');
         var spent = sumOf('paid');
 
@@ -2358,6 +2360,15 @@
             moneyRow.appendChild(box);
         });
         moneyCard.appendChild(moneyRow);
+        /* فلوسك الحقيقية: تتعدّل من هنا، وهي اللي بتتخصم منها القايمة */
+        var cashInput = textInput(en ? 'Your money' : 'فلوسك اللي معاك', 'number', '0');
+        cashInput.input.value = cash ? String(cash) : '';
+        cashInput.input.addEventListener('change', function () {
+            S.budget = Number(cashInput.input.value) || 0;
+            save();
+            render();
+        });
+        moneyCard.appendChild(cashInput.wrap);
         var diffLine = h('div', '');
         diffLine.style.cssText = 'font-weight:800;font-size:14.5px;line-height:1.7;margin-top:4px';
         if (!cash && !willBuy) {
@@ -2400,19 +2411,47 @@
         root.appendChild(moneyCard);
 
         var top = h('div', 'card stack');
-        var budInput = textInput(en ? 'Full budget' : 'الميزانية الكاملة', 'number', '0');
+        top.appendChild(h('h2', '', en ? 'A hypothetical budget over the items' : 'ميزانية افتراضية على البنود'));
+        var hypoNote = h('p', 'muted', en
+            ? 'This is a hypothetical budget spread over the items, to see whether your money covers it. Your real money is the card above.'
+            : 'دي ميزانية افتراضية موزّعة على البنود، عشان تشوف فلوسك هتكمل ولا لأ. فلوسك الحقيقية هي الكارت اللي فوق.');
+        hypoNote.style.fontSize = '12.5px';
+        top.appendChild(hypoNote);
+        var budInput = textInput(en ? 'Hypothetical budget' : 'الميزانية الافتراضية', 'number', '0');
         budInput.input.value = fullBudget ? String(fullBudget) : '';
         budInput.input.addEventListener('change', function () {
-            S.budget = Number(budInput.input.value) || 0;
+            S.hypoBudget = Number(budInput.input.value) || 0;
             save();
             render();
         });
         top.appendChild(budInput.wrap);
         if (!fullBudget) {
             top.appendChild(h('div', 'tiny', en
-                ? 'No budget set yet. Write the full amount and the lines get their share.'
-                : 'لسه محددتش ميزانية. اكتب المبلغ الكامل والبنود هتاخد نصيبها.'));
+                ? 'Write a hypothetical amount and the lines get their share of it.'
+                : 'اكتب مبلغ افتراضي والبنود هتاخد نصيبها منه.'));
         }
+        /* فلوسك الحقيقية تغطي الافتراضية ولا لأ — بنفس الكلام الواضح */
+        var coverLine = h('div', '');
+        coverLine.style.cssText = 'font-weight:800;font-size:13.5px;line-height:1.7;margin-top:6px';
+        var coverDiff = realCash - fullBudget;
+        if (!fullBudget) {
+            coverLine.textContent = en
+                ? 'Write the hypothetical amount to see whether your real money covers it.'
+                : 'اكتب المبلغ الافتراضي عشان تشوف فلوسك الحقيقية هتغطيه ولا لأ.';
+            coverLine.style.color = 'var(--muted)';
+            coverLine.style.fontWeight = '600';
+        } else if (coverDiff >= 0) {
+            coverLine.textContent = en
+                ? 'Your real money (' + money(realCash) + ' ' + cur() + ') covers this, with ' + money(coverDiff) + ' ' + cur() + ' left over.'
+                : 'فلوسك الحقيقية (' + money(realCash) + ' ' + cur() + ') بتغطي الافتراضية، وفاضل منها ' + money(coverDiff) + ' ' + cur() + '.';
+            coverLine.style.color = 'var(--ok)';
+        } else {
+            coverLine.textContent = en
+                ? 'Your real money (' + money(realCash) + ' ' + cur() + ') does not cover this: ' + money(-coverDiff) + ' ' + cur() + ' is missing.'
+                : 'فلوسك الحقيقية (' + money(realCash) + ' ' + cur() + ') مش بتغطي الافتراضية: ناقص ' + money(-coverDiff) + ' ' + cur() + '.';
+            coverLine.style.color = '#c0305f';
+        }
+        top.appendChild(coverLine);
 
         var nums = h('div', 'row');
         [
