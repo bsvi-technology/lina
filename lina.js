@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v175';
+    window.__LINA_VER__ = 'v176';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -999,10 +999,7 @@
 
         items.rest.forEach(link);
 
-        var addItemBtn = h('button', 'btn btn-wide', t('addItem'));
-        addItemBtn.type = 'button';
-        addItemBtn.addEventListener('click', function () { wrap.classList.remove('is-open'); openItem(null); });
-        panel.appendChild(addItemBtn);
+        /* «ضيف بند» اتشال من آخر الشريط: الإضافة بتبقى من شاشة القايمة نفسها */
         if (getSession()) {
             var outBtn = h('button', 'btn btn-ghost btn-wide sidebar-logout', lang() === 'en' ? 'Sign out' : 'خروج من الحساب');
             outBtn.type = 'button';
