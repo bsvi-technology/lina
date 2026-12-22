@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v141';
+    window.__LINA_VER__ = 'v142';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -1136,16 +1136,12 @@
         var headActs = h('div', 'row row-wrap');
         headActs.style.gap = '8px';
         /* إضافة بند من فوق القايمة نفسها، ظاهرة من غير تمرير وبتشتغل مع أي فلتر */
-        var addTop = h('button', 'btn btn-sm', lang() === 'en' ? 'Add item' : 'إضافة بند');
+        var addTop = h('button', 'btn btn-sm');
         addTop.type = 'button';
         addTop.appendChild(svg(ICON.plus));
-        addTop.appendChild(h('span', '', lang() === 'en' ? ' Add item' : ' إضافة بند'));
+        addTop.appendChild(h('span', '', lang() === 'en' ? 'Add item' : 'إضافة بند'));
         addTop.addEventListener('click', function () { openItem(null); });
         headActs.appendChild(addTop);
-        var pdfBtn = h('button', 'btn btn-sm btn-soft', lang() === 'en' ? 'Download PDF' : 'حمّل PDF');
-        pdfBtn.type = 'button';
-        pdfBtn.addEventListener('click', function () { downloadListPdf(pdfBtn); });
-        headActs.appendChild(pdfBtn);
         head.appendChild(headActs);
         root.appendChild(head);
 
@@ -1158,6 +1154,11 @@
         shareBtn.type = 'button';
         shareBtn.addEventListener('click', function () { go('#/share'); });
         miniRow.appendChild(shareBtn);
+        /* تحميل القايمة PDF: مكان واحد بس، تحت القايمة مش في هيدرها */
+        var pdfBtn = h('button', 'btn btn-ghost btn-sm', lang() === 'en' ? 'Download PDF' : 'حمّل PDF');
+        pdfBtn.type = 'button';
+        pdfBtn.addEventListener('click', function () { downloadListPdf(pdfBtn); });
+        miniRow.appendChild(pdfBtn);
         root.appendChild(miniRow);
 
         /* كام بند خلص من القايمة */
