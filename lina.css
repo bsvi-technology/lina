@@ -1002,3 +1002,14 @@ body.share-page .share-stat b { color: var(--text); }
 
 /* حالة المزامنة على البند */
 button.item-sync { border: 0; font: inherit; cursor: pointer; padding: 2px 9px; margin-top: 6px; }
+
+/* صور الفواتير في شاشة الميزانية */
+.inv-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; cursor: pointer; }
+.inv-row + .inv-row { border-top: 1px solid var(--line); }
+.inv-meta { flex: 1 1 auto; min-width: 0; }
+.inv-file-icon { font-size: 26px; width: 84px; text-align: center; }
+.inv-thumb { width: 84px; height: 108px; border-radius: 10px; object-fit: cover; border: 1px solid var(--line); background: #fff; }
+.inv-view { position: fixed; inset: 0; z-index: 9999; background: #12080e; display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow: auto; }
+.inv-view-head { display: flex; align-items: center; gap: 10px; }
+.inv-view-name { flex: 1 1 auto; color: #fff; font-weight: 700; }
+.inv-view-img { width: 100%; height: auto; border-radius: 12px; background: #fff; }

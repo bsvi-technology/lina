@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v156';
+    window.__LINA_VER__ = 'v158';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -409,6 +409,47 @@
             });
         }
         box.appendChild(h('span', 'tiny', inv.name || ''));
+    }
+
+    /* صورة الفاتورة نفسها: من الجهاز الأول، ولو مش موجودة من السيرفر */
+    function invoiceSrc(inv) {
+        if (!inv) return Promise.resolve('');
+        if (inv.data) return Promise.resolve(inv.data);
+        if (inv.id) {
+            return invGet(inv.id).then(function (rec) {
+                if (rec && rec.data) return rec.data;
+                return inv.remote ? invSignedUrl(inv.remote) : '';
+            }).catch(function () { return inv.remote ? invSignedUrl(inv.remote) : ''; });
+        }
+        return inv.remote ? invSignedUrl(inv.remote) : Promise.resolve('');
+    }
+
+    /* تفتح الصورة بحجمها الكامل */
+    function openInvoice(inv, itemName) {
+        invoiceSrc(inv).then(function (src) {
+            if (!src) { toast(lang() === 'en' ? 'Could not open the photo' : 'مش قادر أفتح الصورة'); return; }
+            var isImg = String((inv && inv.type) || '').indexOf('image') === 0 || src.indexOf('data:image') === 0;
+            if (!isImg) {
+                var w = window.open('', '_blank');
+                if (w) w.location.href = src;
+                else toast(lang() === 'en' ? 'Could not open the file' : 'مش قادر أفتح الملف');
+                return;
+            }
+            var back = h('div', 'inv-view');
+            var head = h('div', 'inv-view-head');
+            head.appendChild(h('div', 'inv-view-name', itemName || (inv && inv.name) || ''));
+            var close = h('button', 'btn btn-soft btn-sm', lang() === 'en' ? 'Close' : 'إغلاق');
+            close.type = 'button';
+            head.appendChild(close);
+            var img = h('img', 'inv-view-img');
+            img.alt = itemName || '';
+            img.src = src;
+            back.appendChild(head);
+            back.appendChild(img);
+            close.addEventListener('click', function () { back.remove(); });
+            back.addEventListener('click', function (e) { if (e.target === back) back.remove(); });
+            document.body.appendChild(back);
+        });
     }
 
     function reloadState() {
@@ -2116,6 +2157,34 @@
             });
         }
         root.appendChild(warCard);
+
+        /* صور الفواتير: الصورة نفسها، باسم البند وتاريخه، وتتفتح بحجمها الكامل */
+        var invCard = h('div', 'card stack');
+        invCard.appendChild(h('h2', '', lang() === 'en' ? 'Invoice photos' : 'صور الفواتير'));
+        var withInv = S.items.filter(function (it) { return it.invoice; });
+        if (!withInv.length) {
+            invCard.appendChild(h('p', 'muted', lang() === 'en' ? 'No invoice photo yet. Attach it from any item.' : 'مفيش صور فواتير لسه. ارفعها من أي بند.'));
+        } else {
+            withInv.forEach(function (it) {
+                var row = h('div', 'inv-row');
+                var pic = h('img', 'inv-thumb');
+                pic.alt = it.name || '';
+                var isImg = String((it.invoice && it.invoice.type) || '').indexOf('image') === 0;
+                invoiceSrc(it.invoice).then(function (src) {
+                    if (src && isImg) { pic.src = src; }
+                    else { pic.style.display = 'none'; row.classList.add('inv-row-file'); row.insertBefore(h('span', 'inv-file-icon', '📄'), row.firstChild); }
+                });
+                var meta = h('div', 'inv-meta');
+                meta.appendChild(h('div', 'item-name', it.name || ''));
+                var dateTxt = it.pricedAt ? formatDeedDate(String(it.pricedAt).slice(0, 10), false) : (it.invoice && it.invoice.name ? '' : '');
+                meta.appendChild(h('div', 'item-sub', (lang() === 'en' ? 'Invoice dated ' : 'الفاتورة بتاريخ ') + (dateTxt || '—')));
+                row.appendChild(pic);
+                row.appendChild(meta);
+                row.addEventListener('click', function () { openInvoice(it.invoice, it.name); });
+                invCard.appendChild(row);
+            });
+        }
+        root.appendChild(invCard);
 
         var priceCard = h('div', 'card stack');
         priceCard.appendChild(h('h2', '', lang() === 'en' ? 'Price log' : 'سجل الأسعار'));
