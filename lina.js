@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v150';
+    window.__LINA_VER__ = 'v151';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -587,12 +587,21 @@
         return hasBudget && hasDate;
     }
 
+    /* البند داخل قايمة المنقولات اللي بتتمضي ولا لأ: العلامة بتتحكم في ده */
+    function inDeed(it) {
+        if (it.deed === true) return true;
+        if (it.deed === false) return false;
+        /* بنود قديمة قبل الخانة دي: اللي اتضاف بإيده بيفضل في القايمة، وبنود القايمة المعيارية لأ */
+        return !it.std;
+    }
+
     function totals() {
         var budget = Number(S.budget) || 0;
         /* إجمالي القايمة = كل البنود. اللي بيتخصم من الميزانية = اللي اتجاب بس */
         var total = 0, paid = 0, committed = 0;
         for (var i = 0; i < S.items.length; i++) {
             var it = S.items[i];
+            if (!inDeed(it)) continue;
             var line = (Number(it.price) || 0) * (Number(it.qty) || 1);
             total += line;
             if (it.paid) paid += line;
@@ -1139,7 +1148,7 @@
         root.appendChild(h('h1', '', listLabel()));
         var head = h('div', 'card row');
         var headMain = h('div', 'item-main');
-        headMain.appendChild(h('div', 'item-name', money(tot.total) + ' ' + cur() + ' · ' + itemsCount(S.items.length)));
+        headMain.appendChild(h('div', 'item-name', money(tot.total) + ' ' + cur() + ' · ' + itemsCount(S.items.filter(inDeed).length)));
         headMain.appendChild(h('div', 'item-sub', (Number(S.budget) || 0)
             ? ((lang() === 'en' ? 'Available to buy: ' : 'المتاح للشراء: ') + money(tot.available) + ' ' + cur()
                 + (tot.committed > 0 ? (lang() === 'en' ? ' · committed, unpaid: ' : ' · محجوز ولم يُدفع: ') + money(tot.committed) + ' ' + cur() : ''))
@@ -1363,7 +1372,7 @@
         fill.style.width = Math.min(100, tot.budget > 0 ? Math.round(tot.paid / tot.budget * 100) : 0) + '%';
         bar.appendChild(fill);
         hero.appendChild(bar);
-        hero.appendChild(h('div', 'tiny', (lang() === 'en' ? 'List total: ' : 'إجمالي القايمة: ') + money(tot.total) + ' ' + cur() + ' · ' + itemsCount(S.items.length)));
+        hero.appendChild(h('div', 'tiny', (lang() === 'en' ? 'List total: ' : 'إجمالي القايمة: ') + money(tot.total) + ' ' + cur() + ' · ' + itemsCount(S.items.filter(inDeed).length)));
         root.appendChild(hero);
         var syncCard = syncStrip();
         if (syncCard) root.appendChild(syncCard);
@@ -1666,6 +1675,20 @@
         row.appendChild(main);
         var price = h('div', 'item-price', it.price ? money(it.price) : '—');
         row.appendChild(price);
+        /* علامة الصح: البند داخل قايمة المنقولات ولا لأ */
+        var onList = inDeed(it);
+        var mark = h('button', 'deed-mark' + (onList ? ' is-on' : ''));
+        mark.type = 'button';
+        mark.title = lang() === 'en' ? 'Add to the signed list' : 'ضيفه في القائمة';
+        mark.appendChild(h('span', 'dm-box', onList ? '✓' : ''));
+        mark.appendChild(h('span', 'dm-lbl', lang() === 'en' ? 'Add to the list' : 'ضيفه في القائمة'));
+        mark.addEventListener('click', function (e) {
+            e.stopPropagation();
+            it.deed = !inDeed(it);
+            touchItem(it);
+            render();
+        });
+        main.appendChild(mark);
         var editHint = h('button', 'btn btn-ghost btn-sm', lang() === 'en' ? 'Edit' : 'تعديل');
         editHint.type = 'button';
         editHint.addEventListener('click', function (e) {
@@ -1686,7 +1709,7 @@
         if (existing && LINK.id && !baseGet(id)) baseSet(id, cleanPayload(existing));
         var draft = existing ? JSON.parse(JSON.stringify(existing)) : {
             id: uid(), name: '', cat: activeCat === 'all' ? 'other' : activeCat, qty: 1, price: 0,
-            who: '', paid: false, priority: false, note: '', invoice: null, warranty: { years: '', place: '' }, history: []
+            who: '', paid: false, priority: false, note: '', invoice: null, warranty: { years: '', place: '' }, history: [], deed: true
         };
 
         openSheet(existing ? t('edit') : t('addItem'), function (sheet, close) {
@@ -1881,6 +1904,7 @@
                     : null;
                 if (!draft.pricedAt || (existing && Number(existing.price) !== newPrice)) draft.pricedAt = new Date().toISOString();
                 draft.paid = !!boughtState;
+                draft.deed = existing ? inDeed(existing) : true;
                 /* الأساسي و«اتجهز» اتشالوا من الفورم: بنمسحهم من البند عند الحفظ */
                 delete draft.priority;
                 delete draft.done;
@@ -3803,9 +3827,9 @@
         save();
     }
 
-    var CONFLICT_FIELDS = ['name', 'cat', 'qty', 'price', 'paid', 'brand', 'note', 'warranty', 'gold'];
+    var CONFLICT_FIELDS = ['name', 'cat', 'qty', 'price', 'paid', 'deed', 'brand', 'note', 'warranty', 'gold'];
     var CONFLICT_LABELS = {
-        name: 'الاسم', cat: 'القسم', qty: 'العدد', price: 'السعر', paid: 'جيبناه خلاص', brand: 'الماركة',
+        name: 'الاسم', cat: 'القسم', qty: 'العدد', price: 'السعر', paid: 'جيبناه خلاص', deed: 'في القايمة', brand: 'الماركة',
         note: 'ملاحظات', warranty: 'الضمان', gold: 'الدهب'
     };
     function normVal(key, v) {
@@ -4609,7 +4633,7 @@
 
         var phoneVal = String(values.husband_phone || '').replace(/[\s\-()]/g, '');
         var phoneOk = /^01[0-9]{9}$/.test(phoneVal);
-        var itemCount = (S.items || []).length;
+        var itemCount = (S.items || []).filter(inDeed).length;
         var gid = !!(S.profile && S.profile.groomId);
         var bid = !!(S.profile && S.profile.brideId);
         var w1 = String(values.witness_1_name || '').trim();
@@ -5095,8 +5119,8 @@
         var thead = h('tr');
         cols.forEach(function (c) { thead.appendChild(h('th', '', lang() === 'en' ? c.label_en : c.label_ar)); });
         table.appendChild(thead);
-        var otherItems = S.items.filter(function (it) { return it.cat !== 'gold'; });
-        var goldItems = S.items.filter(function (it) { return it.cat === 'gold'; });
+        var otherItems = S.items.filter(function (it) { return it.cat !== 'gold' && inDeed(it); });
+        var goldItems = S.items.filter(function (it) { return it.cat === 'gold' && inDeed(it); });
         otherItems.forEach(function (it, index) {
             var tr = h('tr');
             cols.forEach(function (c) {
@@ -5358,7 +5382,7 @@
     /* PDF القايمة من شاشة القايمة نفسها، من غير ما ننقل المستخدم لصفحة تانية */
     function downloadListPdf(btn) {
         var en = lang() === 'en';
-        var items = S.items || [];
+        var items = (S.items || []).filter(inDeed);
         if (!items.length) { toast(en ? 'Add a few items first.' : 'ضيف بنود الأول.'); return; }
         var label = btn.textContent;
         btn.disabled = true;

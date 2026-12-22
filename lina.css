@@ -186,6 +186,12 @@ h3 { font-size: 15px; margin: 0 0 8px; }
 p { margin: 0; line-height: 1.8; }
 
 .muted { color: var(--muted); font-size: 13px; line-height: 1.7; }
+
+/* علامة «ضيفه في القائمة»: البند داخل قايمة المنقولات ولا لأ */
+.deed-mark{display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:transparent;border:1px solid var(--line);border-radius:999px;padding:3px 9px 3px 6px;font-size:11.5px;color:var(--muted);cursor:pointer;font-family:inherit}
+.deed-mark .dm-box{width:15px;height:15px;border-radius:5px;border:1.5px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1;flex:none}
+.deed-mark.is-on{color:var(--text);border-color:var(--ok);background:rgba(46,160,90,.12)}
+.deed-mark.is-on .dm-box{background:var(--ok);border-color:var(--ok);color:#fff}
 .tiny { font-size: 11.5px; color: var(--muted); }
 
 .hero {
