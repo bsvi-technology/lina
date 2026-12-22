@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v164';
+    window.__LINA_VER__ = 'v166';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -605,6 +605,24 @@
                 sheet.appendChild(row);
             });
         });
+    }
+
+    /* كارت «قريبًا»: شكل واحد في كل مكان، ولافتة واحدة بس، والزرار مش بيعمل حاجة */
+    function comingCard(titleAr, titleEn, bodyAr, bodyEn, btnAr, btnEn) {
+        var en = lang() === 'en';
+        var card = h('div', 'card stack');
+        var top = h('div', 'row');
+        top.appendChild(h('h2', '', en ? titleEn : titleAr));
+        top.appendChild(h('div', 'spacer'));
+        top.appendChild(h('span', 'badge', en ? 'Coming soon' : 'قريبًا'));
+        card.appendChild(top);
+        card.appendChild(h('p', 'muted', en ? bodyEn : bodyAr));
+        var btn = h('button', 'btn btn-soft btn-sm', en ? btnEn : btnAr);
+        btn.type = 'button';
+        btn.disabled = true;
+        btn.style.opacity = '.55';
+        card.appendChild(btn);
+        return card;
     }
 
     function openSheet(title, build) {
@@ -2692,22 +2710,11 @@
         try { routes['log'](root); } finally { window.__linaInBudget = false; }
 
         /* شهر العسل: بعدهم، وقريبًا */
-        var honeymoon = h('div', 'card stack');
-        var hmTop = h('div', 'row');
-        hmTop.appendChild(h('h2', '', en ? 'Honeymoon' : 'شهر العسل'));
-        hmTop.appendChild(h('div', 'spacer'));
-        var hmBadge = h('span', 'badge', en ? 'Coming soon' : 'قريبًا');
-        hmTop.appendChild(hmBadge);
-        honeymoon.appendChild(hmTop);
-        honeymoon.appendChild(h('p', 'muted', en
-            ? 'Planning the honeymoon: where you go, how many days, and what it costs, inside the same budget.'
-            : 'تخطيط شهر العسل: هتروحوا فين، وكام يوم، وتكلفته كام، جوه نفس الميزانية.'));
-        var hmBtn = h('button', 'btn btn-soft btn-sm', en ? 'Honeymoon plans' : 'خطط شهر العسل');
-        hmBtn.type = 'button';
-        hmBtn.disabled = true;
-        hmBtn.style.opacity = '.55';
-        honeymoon.appendChild(hmBtn);
-        root.appendChild(honeymoon);
+        root.appendChild(comingCard(
+            'شهر العسل', 'Honeymoon',
+            'تخطيط شهر العسل: هتروحوا فين، وكام يوم، وتكلفته كام، جوه نفس الميزانية.',
+            'Planning the honeymoon: where you go, how many days, and what it costs, inside the same budget.',
+            'خطط شهر العسل', 'Honeymoon plans'));
     };
 
     routes['partner'] = function (root) {
@@ -5269,12 +5276,24 @@
         });
         pdfLangSel.addEventListener('change', function () { pdfLang = pdfLangSel.value; });
         bar.appendChild(pdfLangSel);
-        var barPdf = h('button', 'btn btn-sm', t('downloadPdf'));
+        var barPdf = h('button', 'btn btn-sm', lang() === 'en' ? 'PDF' : t('downloadPdf'));
         barPdf.type = 'button';
         barPdf.addEventListener('click', function () { exportPdfLang(pdfLang, barPdf); });
         bar.appendChild(barPdf);
         root.appendChild(bar);
         document.body.classList.add('has-docbar');
+
+        /* تحت المنقولات: شهر العسل، وبعده التجار اللي تكمّل بيهم اللي ناقصك — الاتنين «قريبًا» */
+        root.appendChild(comingCard(
+            'شهر العسل', 'Honeymoon',
+            'تخطيط شهر العسل: هتروحوا فين، وكام يوم، وتكلفته كام، جوه نفس الميزانية.',
+            'Planning the honeymoon: where you go, how many days, and what it costs, inside the same budget.',
+            'خطط شهر العسل', 'Honeymoon plans'));
+        root.appendChild(comingCard(
+            'تجار', 'Merchants',
+            'هنا هتلاقي تجار تكمّل بيهم اللي ناقصك من القايمة.',
+            'Merchants to buy the items you still need from your list.',
+            'اتفرج على التجار', 'See the merchants'));
 
         /* هامش آخر الصفحة = ارتفاع الشريط الفعلي + مسافة، بيتحدّث لو الشريط اتغيّر حجمه */
         function syncDocbar() {
