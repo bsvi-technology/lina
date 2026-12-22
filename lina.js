@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v138';
+    window.__LINA_VER__ = 'v139';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -1358,8 +1358,8 @@
         if (daysLeft === null) {
             cdCard.appendChild(h('h2', '', lang() === 'en' ? 'Wedding countdown' : 'عدّاد الجواز'));
             cdCard.appendChild(h('p', 'muted', lang() === 'en'
-                ? 'Pick your wedding date and Lina counts the days and builds the month plan.'
-                : 'حدّد تاريخ الجواز وLina هتعدّ الأيام وتعمل لك خطة الشهر.'));
+                ? 'Pick your wedding date and Lina counts the days for you.'
+                : 'حدّد تاريخ الجواز وLina هتعدّ الأيام اللي فاضلة.'));
             var cdField = dateField(lang() === 'en' ? 'Wedding date' : 'تاريخ الجواز');
             var cdInput = cdField.input;
             cdCard.appendChild(cdField.wrap);
@@ -1408,78 +1408,6 @@
         });
         budCard.appendChild(budSave);
         root.appendChild(budCard);
-
-        /* مين دفع إيه: مجموع اللي اتدفع واللي لسه على كل واحد */
-        var byWho = {};
-        S.items.forEach(function (it) {
-            var nm = (it.who || '').trim();
-            if (!nm) return;
-            var line = (Number(it.price) || 0) * (Number(it.qty) || 1);
-            var b = byWho[nm] || (byWho[nm] = { paid: 0, rest: 0, n: 0 });
-            if (it.paid) b.paid += line; else b.rest += line;
-            b.n++;
-        });
-        var whoNames2 = Object.keys(byWho).sort(function (a, b) {
-            return (byWho[b].paid + byWho[b].rest) - (byWho[a].paid + byWho[a].rest);
-        });
-        if (whoNames2.length) {
-            var whoCard = h('div', 'card stack');
-            whoCard.appendChild(h('h2', '', lang() === 'en' ? 'Who paid what' : 'مين دفع إيه'));
-            whoNames2.slice(0, 6).forEach(function (nm) {
-                var b = byWho[nm];
-                var r = h('div', 'row');
-                r.appendChild(h('span', '', nm));
-                r.appendChild(h('span', 'tiny', itemsCount(b.n)));
-                r.appendChild(h('div', 'spacer'));
-                var cell = h('span', 'tiny');
-                cell.appendChild(h('b', '', (lang() === 'en' ? 'paid ' : 'دفع ') + money(b.paid) + ' ' + cur()));
-                if (b.rest) cell.appendChild(document.createTextNode((lang() === 'en' ? ' · left ' : ' · عليه ') + money(b.rest)));
-                r.appendChild(cell);
-                whoCard.appendChild(r);
-            });
-            if (whoNames2.length > 6) whoCard.appendChild(h('div', 'tiny', (lang() === 'en' ? 'and ' : 'و') + (whoNames2.length - 6) + (lang() === 'en' ? ' more' : ' كمان')));
-            whoCard.appendChild(h('div', 'tiny', lang() === 'en'
-                ? 'The name comes from the "who pays" field in each item.'
-                : 'الاسم جاي من خانة «مين هيدفع» في كل بند.'));
-            root.appendChild(whoCard);
-        }
-
-        /* خطة الشهر: اللي لسه فاضل، والمبلغ اللي محتاج تدفعه كل شهر عشان تخلص في المعاد */
-        var leftItems = S.items.filter(function (it) { return !it.done; });
-        if (S.items.length) {
-            var leftSum = 0;
-            leftItems.forEach(function (it) { leftSum += (Number(it.price) || 0) * (Number(it.qty) || 1); });
-            var planCard = h('div', 'card stack');
-            planCard.appendChild(h('h2', '', lang() === 'en' ? 'This month plan' : 'خطة الشهر'));
-            planCard.appendChild(h('div', 'item-sub', (lang() === 'en' ? 'Still missing: ' : 'فاضل ')
-                + itemsCount(leftItems.length) + ' · ' + money(leftSum) + ' ' + cur()));
-            if (daysLeft !== null && daysLeft > 0) {
-                var monthsLeft = Math.max(1, Math.ceil(daysLeft / 30));
-                var perMonth = Math.round(leftSum / monthsLeft);
-                planCard.appendChild(h('div', 'item-sub', lang() === 'en'
-                    ? 'To finish on time: ' + money(perMonth) + ' EGP a month for ' + monthsLeft + (monthsLeft === 1 ? ' month' : ' months')
-                    : 'عشان تخلص في المعاد: ' + money(perMonth) + ' ج.م كل شهر لمدة ' + monthsLeft + (monthsLeft === 1 ? ' شهر' : ' شهور')));
-            }
-            var pick = leftItems.slice().sort(function (a, b) {
-                if (!!b.priority !== !!a.priority) return b.priority ? 1 : -1;
-                return ((Number(b.price) || 0) * (Number(b.qty) || 1)) - ((Number(a.price) || 0) * (Number(a.qty) || 1));
-            }).slice(0, 5);
-            if (pick.length) {
-                planCard.appendChild(h('div', 'tiny', lang() === 'en' ? 'Start with these:' : 'ابدأ بدول:'));
-                pick.forEach(function (it) {
-                    var r = h('div', 'row plan-row');
-                    var nm = h('span', 'tiny', itemName(it));
-                    nm.setAttribute('dir', 'auto');
-                    nm.style.flex = '1';
-                    nm.style.minWidth = '0';
-                    r.appendChild(nm);
-                    if (it.priority) r.appendChild(h('span', 'badge warn', t('priority')));
-                    r.appendChild(h('span', 'tiny', money((Number(it.price) || 0) * (Number(it.qty) || 1)) + ' ' + cur()));
-                    planCard.appendChild(r);
-                });
-            }
-            root.appendChild(planCard);
-        }
 
         var actions = h('div', 'row row-wrap');
         actions.style.margin = '18px 0 8px';
@@ -1700,7 +1628,6 @@
         main.appendChild(name);
         var sub = h('div', 'item-sub');
         sub.appendChild(h('span', '', t('qty') + ': ' + money(it.qty || 1)));
-        if (it.who) sub.appendChild(h('span', '', it.who));
         if (it.pricedAt) sub.appendChild(h('span', 'tiny', (lang() === 'en' ? 'priced ' : 'السعر بتاريخ ') + formatDeedDate(String(it.pricedAt).slice(0, 10), false)));
         if (it.invoice) sub.appendChild(h('span', '', '📎 ' + t('invoice')));
         if (it.warranty && (it.warranty.until || it.warranty.years || it.warranty.place)) {
@@ -1789,30 +1716,6 @@
             row1.appendChild(qtyInput.wrap);
             row1.appendChild(priceInput.wrap);
             sheet.appendChild(row1);
-
-            var whoInput = textInput(t('who'), 'text', '');
-            whoInput.input.value = draft.who || '';
-            var whoNames = [];
-            S.items.forEach(function (x) {
-                var n = (x.who || '').trim();
-                if (n && whoNames.indexOf(n) < 0) whoNames.push(n);
-            });
-            /* دايمًا combobox: أسماء البنود السابقة + صاحب الحساب + الشريك */
-            [ (S.profile && S.profile.name) || '', (S.profile && (S.profile.partnerLinkedWith || S.profile.partnerName)) || '' ].forEach(function (n) {
-                n = String(n || '').trim();
-                if (n && whoNames.indexOf(n) < 0) whoNames.push(n);
-            });
-            var dl = document.createElement('datalist');
-            dl.id = 'lina-who-list';
-            whoNames.slice(0, 12).forEach(function (n) {
-                var o = document.createElement('option');
-                o.value = n;
-                dl.appendChild(o);
-            });
-            sheet.appendChild(dl);
-            whoInput.input.setAttribute('list', 'lina-who-list');
-            whoInput.input.setAttribute('autocomplete', 'off');
-            sheet.appendChild(whoInput.wrap);
 
             var paidWrap = h('label', 'row');
             var paidBox = h('input');
@@ -1945,7 +1848,6 @@
                     ? { grams: Number(gramsInput.input.value) || 0, karat: karatSel.value }
                     : null;
                 if (!draft.pricedAt || (existing && Number(existing.price) !== newPrice)) draft.pricedAt = new Date().toISOString();
-                draft.who = whoInput.input.value.trim();
                 draft.paid = paidBox.checked;
                 draft.priority = prioBox.checked;
                 draft.warranty = {
@@ -3810,10 +3712,10 @@
         save();
     }
 
-    var CONFLICT_FIELDS = ['name', 'cat', 'qty', 'price', 'paid', 'done', 'who', 'priority', 'note', 'warranty', 'gold'];
+    var CONFLICT_FIELDS = ['name', 'cat', 'qty', 'price', 'paid', 'done', 'priority', 'note', 'warranty', 'gold'];
     var CONFLICT_LABELS = {
         name: 'الاسم', cat: 'القسم', qty: 'العدد', price: 'السعر', paid: 'اتدفع', done: 'اتجهّز',
-        who: 'مين هيدفع', priority: 'أساسي', note: 'ملاحظات', warranty: 'الضمان', gold: 'الدهب'
+        priority: 'أساسي', note: 'ملاحظات', warranty: 'الضمان', gold: 'الدهب'
     };
     function normVal(key, v) {
         if (v === undefined || v === null) return null;
@@ -3959,8 +3861,8 @@
             acts.appendChild(adopt);
             sheet.appendChild(acts);
             sheet.appendChild(h('div', 'tiny', en
-                ? 'Money, quantity and who-pays are never merged automatically: they stay as the other phone has them unless you pick yours above.'
-                : 'السعر والعدد ومين هيدفع ما بيتدمجوش لوحدهم أبدًا: بيفضلوا زي ما هما على الجهاز التاني إلا لو اخترت نسختك فوق.'));
+                ? 'Money and quantity are never merged automatically: they stay as the other phone has them unless you pick yours above.'
+                : 'السعر والعدد ما بيتدمجوش لوحدهم أبدًا: بيفضلوا زي ما هما على الجهاز التاني إلا لو اخترت نسختك فوق.'));
         });
     }
     function valText(v) {
@@ -5388,7 +5290,7 @@
         table.style.cssText = 'width:100%;border-collapse:collapse;font-size:13px';
         var thead = h('thead');
         var trh = h('tr');
-        (en ? ['Item', 'Qty', 'Price', 'Who pays', 'Total'] : ['البند', 'العدد', 'السعر', 'مين هيدفع', 'الإجمالي']).forEach(function (x) {
+        (en ? ['Item', 'Qty', 'Price', 'Total'] : ['البند', 'العدد', 'السعر', 'الإجمالي']).forEach(function (x) {
             var th = h('th', '', x);
             th.style.cssText = 'text-align:' + (isRTL() ? 'right' : 'left') + ';padding:8px 6px;border-bottom:2px solid #e889a8;font-size:12px';
             trh.appendChild(th);
@@ -5403,7 +5305,7 @@
             var line = qty * price;
             total += line;
             var tr = h('tr');
-            [String(it.name || ''), String(qty), money(price), String(it.who || ''), money(line)].forEach(function (v) {
+            [String(it.name || ''), String(qty), money(price), money(line)].forEach(function (v) {
                 var td = h('td', '', v);
                 td.style.cssText = 'padding:7px 6px;border-bottom:1px solid #eee';
                 tr.appendChild(td);
