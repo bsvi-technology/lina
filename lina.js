@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v178';
+    window.__LINA_VER__ = 'v179';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -930,6 +930,27 @@
     /* ترتيب الشريط الجانبي زي ما صاحب المشروع طلبه بالحرف */
     function sidebarItems() {
         var en = lang() === 'en';
+        /* التاجر له شريط خاص بيه: كل شغله في مركز التاجر */
+        if (S.profile && S.profile.accountType === 'merchant') {
+            return {
+                nav: [
+                    ['#/merchant', en ? 'Dashboard' : 'لوحة التحكم'],
+                    ['#/merchant/orders', en ? 'Orders' : 'الطلبات'],
+                    ['#/merchant/products', en ? 'Products' : 'المنتجات'],
+                    ['#/merchant/offers', en ? 'Offers' : 'العروض'],
+                    ['#/merchant/shipping', en ? 'Shipping' : 'الشحن'],
+                    ['#/merchant/reports', en ? 'Reports' : 'التقارير'],
+                    ['#/merchant/reviews', en ? 'Reviews' : 'التقييمات'],
+                    ['#/merchant/shop', en ? 'Shop details' : 'بيانات المتجر'],
+                    ['#/merchant/preview', en ? 'Store preview' : 'معاينة المتجر']
+                ],
+                after: false,
+                rest: [
+                    ['#/feedback', en ? 'Complaints and suggestions' : 'الشكاوي والاقتراحات'],
+                    ['#/settings', t('settings')]
+                ]
+            };
+        }
         return {
             nav: [
                 ['#/', t('home')],
@@ -941,6 +962,7 @@
             after: true,
             rest: [
                 ['#/partner', en ? 'Add a partner' : 'اضافه شريك'],
+                ['#/merchant', en ? 'Sell on Lina' : 'بيع على لينا'],
                 ['#/feedback', en ? 'Complaints and suggestions' : 'الشكاوي والاقتراحات'],
                 ['#/settings', t('settings')]
             ]
@@ -971,7 +993,7 @@
         items.nav.forEach(link);
 
         /* شهر العسل والتجار وبعد جوازنا: نفس الشكل بالظبط في الشريط، وعليهم «قريبًا»، ومش بيفتحوا حاجة */
-        [
+        if (items.after) [
             [lang() === 'en' ? 'Honeymoon' : 'شهر العسل'],
             [lang() === 'en' ? 'Merchants — buy what you still need' : 'تجار — تشتري اللي ناقصك'],
             [lang() === 'en' ? 'After our wedding' : 'بعد جوازنا']
@@ -1383,8 +1405,8 @@
     routes[''] = function (root) {
         var p = S.profile;
         if (p.accountType === 'merchant') {
-            /* التاجر اتشال من التطبيق: البيانات لسه في الداتابيز، والباب مقفول لحد ما يرجع */
-            comingSoon(root);
+            /* حساب التاجر بيفتح على مركز التاجر على طول */
+            go('#/merchant');
             return;
         }
         var tot = totals();
@@ -8749,11 +8771,32 @@
         money: money, cur: cur, esc: esc, h: h, svg: svg, ICON: ICON, toast: toast, openSheet: openSheet,
         field: field, textInput: textInput, go: go, render: render, routes: routes, totals: totals,
         uid: uid, isRTL: isRTL, SUPABASE_URL: SUPABASE_URL, SUPABASE_KEY: SUPABASE_KEY,
+        getSession: getSession, sbFetch: sbFetch, shrinkImage: shrinkImage, govSelect: govSelect,
+        GOVS: GOVS, SHOP_CATS: SHOP_CATS, shopCatName: shopCatName, state: function () { return S; },
+        cityOf: cityOf, nearestGovs: nearestGovs,
         ADMIN_EMAIL: ADMIN_EMAIL, TOKEN_KEY: TOKEN_KEY, load: load,
         roleOf: roleOf, setRole: setRole, showRoleGate: showRoleGate,
         invPut: invPut, invGet: invGet, invUpload: invUpload, invSignedUrl: invSignedUrl,
         pushInvoices: pushInvoices, paintInvoice: paintInvoice,
         syncPull: syncPull, syncStart: syncStart, syncLinkId: syncLinkId, syncPushItem: syncPushItem,
         buildDocPdf: buildDocPdf
+    };
+
+    /* ---------------- مركز التاجر ---------------- */
+
+    /* الجسر اللي merchant.js بيشتغل عليه: نفس أدوات التطبيق (كروت، شيت، تنسيق) */
+    window.LinaBridge = {
+        h: h, t: t, lang: lang, isRTL: isRTL, go: go, toast: toast, openSheet: openSheet,
+        getSession: getSession, sbFetch: sbFetch, shrinkImage: shrinkImage, govSelect: govSelect,
+        GOVS: GOVS, SHOP_CATS: SHOP_CATS, shopCatName: shopCatName, money: money, cur: cur, esc: esc,
+        svg: svg, ICON: ICON, field: field, textInput: textInput, render: render, save: save,
+        roleOf: roleOf, setRole: setRole, state: function () { return S; }
+    };
+
+    routes['merchant'] = function (root, sub) {
+        if (window.LinaMerchant && window.LinaMerchant.mount) { window.LinaMerchant.mount(root, sub); return; }
+        var wait = h('div', 'card stack');
+        wait.appendChild(h('p', 'muted', lang() === 'en' ? 'Loading the merchant centre…' : 'بنجهز مركز التاجر…'));
+        root.appendChild(wait);
     };
 })();
