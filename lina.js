@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v176';
+    window.__LINA_VER__ = 'v178';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -970,10 +970,11 @@
         }
         items.nav.forEach(link);
 
-        /* شهر العسل والتجار: في الشريط على اليمين، وعليهم «قريبًا»، ومش بيعملوا حاجة */
+        /* شهر العسل والتجار وبعد جوازنا: نفس الشكل بالظبط في الشريط، وعليهم «قريبًا»، ومش بيفتحوا حاجة */
         [
             [lang() === 'en' ? 'Honeymoon' : 'شهر العسل'],
-            [lang() === 'en' ? 'Merchants — buy what you still need' : 'تجار — تشتري اللي ناقصك']
+            [lang() === 'en' ? 'Merchants — buy what you still need' : 'تجار — تشتري اللي ناقصك'],
+            [lang() === 'en' ? 'After our wedding' : 'بعد جوازنا']
         ].forEach(function (pair) {
             var soon = h('div', 'sidebar-link sidebar-soon');
             soon.setAttribute('aria-disabled', 'true');
@@ -982,20 +983,7 @@
             panel.appendChild(soon);
         });
 
-        if (items.after) {
-            var afterBtn = h('button', 'btn btn-soft btn-wide sidebar-after', lang() === 'en' ? 'After our wedding' : 'بعد جوازنا');
-            var afterBadge = h('span', 'badge', lang() === 'en' ? 'Coming soon' : 'قريبًا');
-            afterBadge.style.marginInlineStart = '8px';
-            afterBtn.appendChild(afterBadge);
-            afterBtn.type = 'button';
-            afterBtn.addEventListener('click', function () {
-                wrap.classList.remove('is-open');
-                setPhase('after');
-                go('#/journey');
-            });
-            panel.appendChild(afterBtn);
-            panel.appendChild(h('div', 'sidebar-note', lang() === 'en' ? 'Things we will need after the wedding' : 'حاجات هنحتاجها بعد الجواز'));
-        }
+        /* بعد جوازنا مابقاش زرار بيفتح صفحة: بقى زي شهر العسل والتجار بالظبط، وعليه «قريبًا» */
 
         items.rest.forEach(link);
 
@@ -5431,10 +5419,22 @@
             var prefix = which === 'groomId' ? 'husband' : 'wife';
             toast(lang() === 'en' ? 'Reading the ID card…' : 'بقرا صورة البطاقة…');
             ocrIdCard(dataUrl).then(function (res) {
+                /* تعبئة أولية بس: مابنكتبش فوق أي حاجة المستخدم كتبها بإيده،
+                   ومابنحفظش القايمة ولا بنصدّر حاجة لوحدنا */
                 var got = [];
-                if (res.name) { values[prefix + '_full_name'] = res.name; got.push(lang() === 'en' ? 'name' : 'الاسم'); }
-                if (res.idNumber) { values[prefix + '_national_id'] = res.idNumber; got.push(lang() === 'en' ? 'ID number' : 'الرقم القومي'); }
-                if (res.address) { values[prefix + '_address'] = res.address; got.push(lang() === 'en' ? 'address' : 'العنوان'); }
+                var kept = [];
+                function put(key, val, label) {
+                    if (!val) return;
+                    if (String(values[key] || '').trim()) { kept.push(label); return; }
+                    values[key] = val;
+                    got.push(label);
+                }
+                put(prefix + '_full_name', res.name, lang() === 'en' ? 'name' : 'الاسم');
+                put(prefix + '_national_id', res.idNumber, lang() === 'en' ? 'ID number' : 'الرقم القومي');
+                put(prefix + '_address', res.address, lang() === 'en' ? 'address' : 'العنوان');
+                if (kept.length) {
+                    toast((lang() === 'en' ? 'Left what you typed in: ' : 'سبت اللي كتبته في: ') + kept.join('، '));
+                }
                 if (got.length) {
                     save();
                     render();
@@ -5452,6 +5452,9 @@
         idRow.appendChild(idPhotoField(lang() === 'en' ? 'Husband ID' : 'بطاقة الزوج', 'groomId', S.profile, fillFromIdCard));
         idRow.appendChild(idPhotoField(lang() === 'en' ? 'Wife ID' : 'بطاقة الزوجة', 'brideId', S.profile, fillFromIdCard));
         ids.appendChild(idRow);
+        ids.appendChild(h('p', 'tiny', lang() === 'en'
+            ? 'The PDF of the deed carries both ID card images in its annex, so anyone you send the file to sees them. The photo itself is read on your phone and is not sent anywhere.'
+            : 'الـPDF بتاع القايمة فيه صورتي البطاقة في الملحق، فأي حد تبعتله الملف هيشوفهم. الصورة نفسها بتتقرا على تليفونك ومابتتبعتش لأي مكان.'));
         form.appendChild(ids);
         root.appendChild(form);
 
