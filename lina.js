@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v146';
+    window.__LINA_VER__ = 'v147';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -25,7 +25,7 @@
             partnerName: 'اسم الشريك (اختياري)', weddingDate: 'تاريخ الجواز (اختياري)',
             start: 'يلا نبدأ', save: 'حفظ', cancel: 'إلغاء', close: 'تمام', edit: 'تعديل', remove: 'شيل',
             itemName: 'اسم البند', category: 'القسم', qty: 'العدد', price: 'السعر', who: 'مين هيدفع',
-            paidFlag: 'اتدفع', priority: 'أساسي', note: 'ملاحظات',
+            paidFlag: 'جيبناه خلاص', notBought: 'لسه مجيبناهوش', priority: 'أساسي', note: 'ملاحظات', brand: 'الماركة', brandPh: 'اختياري — اكتبها أو اختار من المقترح', boughtQ: 'اتجبناه؟',
             invoice: 'الفاتورة', invoiceAdd: 'ارفع فاتورة', invoiceChange: 'تغيير الفاتورة', invoiceNone: 'مفيش فاتورة',
             warranty: 'الضمان', warrantyYears: 'سنين الضمان', warrantyPlace: 'مكان الضمان',
             history: 'سجل تغيير السعر', noHistory: 'مفيش تغييرات في السعر',
@@ -73,7 +73,7 @@
             partnerName: 'Partner name (optional)', weddingDate: 'Wedding date (optional)',
             start: 'Let\'s start', save: 'Save', cancel: 'Cancel', close: 'Done', edit: 'Edit', remove: 'Delete',
             itemName: 'Item name', category: 'Category', qty: 'Qty', price: 'Price', who: 'Owner',
-            paidFlag: 'Paid', priority: 'Essential', note: 'Notes',
+            paidFlag: 'Bought', notBought: 'Not bought yet', priority: 'Essential', note: 'Notes', brand: 'Brand', brandPh: 'Optional — type it or pick one', boughtQ: 'Bought?',
             invoice: 'Invoice', invoiceAdd: 'Attach invoice', invoiceChange: 'Change invoice', invoiceNone: 'No invoice',
             warranty: 'Warranty', warrantyYears: 'Warranty years', warrantyPlace: 'Warranty place',
             history: 'Price history', noHistory: 'No price changes',
@@ -122,6 +122,20 @@
         { id: 'other', ar: 'مستلزمات تانية', en: 'Other' }
     ];
 
+    /* ماركات مقترحة للأقسام اللي الماركة فيها معنى — اقتراح بس، والكتابة اليدوية شغالة */
+    var BRAND_CATS = { appliances: 1, gold: 1, other: 1 };
+    var BRAND_SUGGEST = {
+        appliances: ['توشيبا', 'سامسونج', 'LG', 'بيكو', 'زانوسي', 'فريش', 'كريازي', 'شارب', 'هاير', 'بوش'],
+        gold: ['BTC', 'داماس', 'لازوردي', 'طاهرة', 'صوليتير', 'جولد سيتي'],
+        other: ['ايكيا', 'هوم سنتر', 'دريم', 'بيت الحبايب']
+    };
+    function brandList(cat) {
+        var out = [];
+        var keys = cat && BRAND_SUGGEST[cat] ? [cat] : Object.keys(BRAND_SUGGEST);
+        keys.forEach(function (k) { out = out.concat(BRAND_SUGGEST[k]); });
+        return out;
+    }
+
     /* ---------------- القايمة المعيارية (٧٠ بند) ---------------- */
 
     function stdList() { return window.LINA_CHECKLIST || []; }
@@ -139,7 +153,7 @@
     }
     function stdProgress() {
         var l = stdList(), have = {}, done = 0, added = 0;
-        S.items.forEach(function (it) { if (it.std) { have[it.std] = true; if (it.done) done++; } });
+        S.items.forEach(function (it) { if (it.std) { have[it.std] = true; if (it.paid) done++; } });
         l.forEach(function (c) { if (have[c.key]) added++; });
         return { total: l.length, added: added, done: done };
     }
@@ -568,16 +582,15 @@
 
     function totals() {
         var budget = Number(S.budget) || 0;
+        /* إجمالي القايمة = كل البنود. اللي بيتخصم من الميزانية = اللي اتجاب بس */
         var total = 0, paid = 0, committed = 0;
         for (var i = 0; i < S.items.length; i++) {
             var it = S.items[i];
             var line = (Number(it.price) || 0) * (Number(it.qty) || 1);
             total += line;
             if (it.paid) paid += line;
-            /* اتحجز ويتدفع بعدين: مش مصروف لسه، بس مش متاح كمان */
-            else if (it.done) committed += line;
         }
-        var available = budget - paid - committed;
+        var available = budget - paid;
         return {
             budget: budget,
             total: total,
@@ -1169,11 +1182,11 @@
 
 
         /* كام بند خلص من القايمة */
-        var doneCount = S.items.filter(function (it) { return it.done; }).length;
+        var doneCount = S.items.filter(function (it) { return it.paid; }).length;
         if (S.items.length) {
             var progCard = h('div', 'card stack');
             var progRow = h('div', 'row');
-            progRow.appendChild(h('b', '', lang() === 'en' ? 'Ready items' : 'اللي خلص'));
+            progRow.appendChild(h('b', '', lang() === 'en' ? 'Bought so far' : 'اللي خلص'));
             progRow.appendChild(h('div', 'spacer'));
             progRow.appendChild(h('span', 'tiny', doneCount + ' / ' + S.items.length + (lang() === 'en' ? ' items' : ' بند')));
             progCard.appendChild(progRow);
@@ -1229,7 +1242,7 @@
         /* لو القايمة فاضية نعرض شاشة البداية مهما كان الفلتر */
         if (!S.items.length) activeCat = 'all';
         var shown = S.items.filter(function (it) {
-            if (activeCat === 'todo') return !it.done;
+            if (activeCat === 'todo') return !it.paid;
             /* بند من غير قسم (بيانات قديمة أو جاية من نسخة تانية) مايختفيش من «الكل» */
             return activeCat === 'all' || !it.cat || it.cat === activeCat;
         });
@@ -1237,8 +1250,8 @@
             var allDone = h('div', 'card stack');
             allDone.appendChild(h('b', '', lang() === 'en' ? 'Nothing is missing' : 'مفيش حاجة ناقصة'));
             allDone.appendChild(h('p', 'muted', lang() === 'en'
-                ? 'Every item in your list is marked ready.'
-                : 'كل بند في قايمتك متعلّم إنه جاهز.'));
+                ? 'Every item in your list is marked bought.'
+                : 'كل بند في قايمتك متعلّم إنه اتجاب.'));
             root.appendChild(allDone);
             return;
         }
@@ -1643,22 +1656,11 @@
     }
 
     function itemRow(it) {
-        var row = h('div', 'item' + (it.done ? ' is-done' : ''));
-        var tick = h('button', 'tick' + (it.done ? ' is-on' : ''), it.done ? '✓' : '');
-        tick.type = 'button';
-        tick.setAttribute('aria-label', lang() === 'en' ? 'Mark as ready' : 'اتجهّز');
-        tick.addEventListener('click', function (e) {
-            e.stopPropagation();
-            it.done = !it.done;
-            touchItem(it);
-            render();
-        });
-        row.appendChild(tick);
+        var row = h('div', 'item' + (it.paid ? ' is-done' : ''));
         var main = h('div', 'item-main');
         var name = h('div', 'item-name');
         name.appendChild(h('span', 'nm-txt', itemName(it)));
-        if (it.done) name.appendChild(h('span', 'badge ok', lang() === 'en' ? 'Ready' : 'جاهز'));
-        if (it.priority) name.appendChild(h('span', 'badge warn', t('priority')));
+        if (it.paid) name.appendChild(h('span', 'badge ok', t('paidFlag')));
         main.appendChild(name);
         var sub = h('div', 'item-sub');
         sub.appendChild(h('span', '', t('qty') + ': ' + money(it.qty || 1)));
@@ -1678,6 +1680,7 @@
             if (it.warranty.place) wTxt += (wTxt ? ' · ' : '') + it.warranty.place;
             if (wTxt) sub.appendChild(h('span', '', '🛡 ' + wTxt));
         }
+        if (it.brand) sub.appendChild(h('span', '', '🏷 ' + it.brand));
         if (it.history && it.history.length) sub.appendChild(h('span', 'badge', '↕ ' + it.history.length));
         main.appendChild(sub);
         var sb = syncBadge(it);
@@ -1685,7 +1688,6 @@
         row.appendChild(main);
         var price = h('div', 'item-price', it.price ? money(it.price) : '—');
         row.appendChild(price);
-        if (it.paid) row.appendChild(h('span', 'badge ok', t('paidFlag')));
         var editHint = h('button', 'btn btn-ghost btn-sm', lang() === 'en' ? 'Edit' : 'تعديل');
         editHint.type = 'button';
         editHint.addEventListener('click', function (e) {
@@ -1723,6 +1725,29 @@
             });
             sheet.appendChild(field(t('category'), catSel));
 
+            /* الماركة: اختيارية، وبتظهر للأقسام اللي الماركة فيها معنى (أجهزة، دهب، مستلزمات) */
+            var brandInput = h('input', 'input');
+            brandInput.type = 'text';
+            brandInput.setAttribute('list', 'lina-brand-list');
+            brandInput.placeholder = t('brandPh');
+            brandInput.value = draft.brand || '';
+            var brandDl = h('datalist');
+            brandDl.id = 'lina-brand-list';
+            function fillBrands(cat) {
+                brandDl.innerHTML = '';
+                brandList(cat).forEach(function (b) { var o = h('option'); o.value = b; brandDl.appendChild(o); });
+            }
+            fillBrands(draft.cat);
+            var brandField = field(t('brand'), brandInput);
+            function paintBrand() {
+                brandField.style.display = BRAND_CATS[catSel.value] ? '' : 'none';
+                fillBrands(catSel.value);
+            }
+            catSel.addEventListener('change', paintBrand);
+            paintBrand();
+            sheet.appendChild(brandField);
+            sheet.appendChild(brandDl);
+
             var goldRow = h('div', 'row');
             var gramsInput = textInput(lang() === 'en' ? 'Weight (gram)' : 'الوزن (جرام)', 'number', '');
             gramsInput.input.value = (draft.gold && draft.gold.grams) || '';
@@ -1751,29 +1776,25 @@
             row1.appendChild(priceInput.wrap);
             sheet.appendChild(row1);
 
-            var paidWrap = h('label', 'row');
-            var paidBox = h('input');
-            paidBox.type = 'checkbox';
-            paidBox.checked = !!draft.paid;
-            paidWrap.appendChild(paidBox);
-            paidWrap.appendChild(h('span', '', t('paidFlag')));
-            sheet.appendChild(paidWrap);
-
-            var prioWrap = h('label', 'row');
-            var prioBox = h('input');
-            prioBox.type = 'checkbox';
-            prioBox.checked = !!draft.priority;
-            prioWrap.appendChild(prioBox);
-            prioWrap.appendChild(h('span', '', t('priority')));
-            sheet.appendChild(prioWrap);
-
-            var doneWrap = h('label', 'row');
-            var doneBox = h('input');
-            doneBox.type = 'checkbox';
-            doneBox.checked = !!draft.done;
-            doneWrap.appendChild(doneBox);
-            doneWrap.appendChild(h('span', '', lang() === 'en' ? 'Ready (bought / done)' : 'اتجهّز (اتشترى أو خلص)'));
-            sheet.appendChild(doneWrap);
+            /* اتجبناه ولا لسه: ده اللي بيحدد السعر ينزل من الميزانية ولا لأ */
+            var boughtState = !!draft.paid;
+            var boughtRow = h('div', 'row row-wrap');
+            var buyYes = h('button', 'btn btn-sm');
+            buyYes.type = 'button';
+            buyYes.appendChild(h('span', '', t('paidFlag')));
+            var buyNo = h('button', 'btn btn-sm');
+            buyNo.type = 'button';
+            buyNo.appendChild(h('span', '', t('notBought')));
+            function paintBought() {
+                buyYes.className = 'btn btn-sm' + (boughtState ? '' : ' btn-soft');
+                buyNo.className = 'btn btn-sm' + (boughtState ? ' btn-soft' : '');
+            }
+            buyYes.addEventListener('click', function () { boughtState = true; paintBought(); });
+            buyNo.addEventListener('click', function () { boughtState = false; paintBought(); });
+            boughtRow.appendChild(buyYes);
+            boughtRow.appendChild(buyNo);
+            paintBought();
+            sheet.appendChild(field(t('boughtQ'), boughtRow));
 
             var wy = textInput(lang() === 'en' ? 'Warranty until' : 'الضمان لحد امتى', 'date', '');
             wy.input.value = (draft.warranty && draft.warranty.until) || '';
@@ -1874,7 +1895,6 @@
                 draft.name = name;
                 var stdRef = draft.std ? stdItem(draft.std) : null;
                 if (stdRef && name !== stdRef.ar && name !== stdRef.en) delete draft.std;
-                draft.done = doneBox.checked;
                 draft.cat = catSel.value;
                 draft.qty = Number(qtyInput.input.value) || 1;
                 draft.price = newPrice;
@@ -1882,8 +1902,12 @@
                     ? { grams: Number(gramsInput.input.value) || 0, karat: karatSel.value }
                     : null;
                 if (!draft.pricedAt || (existing && Number(existing.price) !== newPrice)) draft.pricedAt = new Date().toISOString();
-                draft.paid = paidBox.checked;
-                draft.priority = prioBox.checked;
+                draft.paid = !!boughtState;
+                /* الأساسي و«اتجهز» اتشالوا من الفورم: بنمسحهم من البند عند الحفظ */
+                delete draft.priority;
+                delete draft.done;
+                var brandVal = (brandInput.value || '').trim();
+                if (brandVal) draft.brand = brandVal; else delete draft.brand;
                 draft.warranty = {
                     until: wy.input.value || '',
                     years: (draft.warranty && draft.warranty.years) || '',
@@ -3257,7 +3281,8 @@
                     c: it.cat || 'other',
                     q: Number(it.qty) || 1,
                     p: Number(it.price) || 0,
-                    d: !!it.done
+                    b: it.brand || '',
+                    d: !!it.paid
                 };
             })
         };
@@ -3816,10 +3841,10 @@
         save();
     }
 
-    var CONFLICT_FIELDS = ['name', 'cat', 'qty', 'price', 'paid', 'done', 'priority', 'note', 'warranty', 'gold'];
+    var CONFLICT_FIELDS = ['name', 'cat', 'qty', 'price', 'paid', 'brand', 'note', 'warranty', 'gold'];
     var CONFLICT_LABELS = {
-        name: 'الاسم', cat: 'القسم', qty: 'العدد', price: 'السعر', paid: 'اتدفع', done: 'اتجهّز',
-        priority: 'أساسي', note: 'ملاحظات', warranty: 'الضمان', gold: 'الدهب'
+        name: 'الاسم', cat: 'القسم', qty: 'العدد', price: 'السعر', paid: 'جيبناه خلاص', brand: 'الماركة',
+        note: 'ملاحظات', warranty: 'الضمان', gold: 'الدهب'
     };
     function normVal(key, v) {
         if (v === undefined || v === null) return null;
@@ -4308,7 +4333,7 @@
 
             var prog = h('div', 'share-prog');
             var pr = h('div', 'row');
-            pr.appendChild(h('b', '', T('خلص ' + done + ' من ' + items.length, done + ' of ' + items.length + ' ready')));
+            pr.appendChild(h('b', '', T('اتجاب ' + done + ' من ' + items.length, done + ' of ' + items.length + ' bought')));
             pr.appendChild(h('div', 'spacer'));
             pr.appendChild(h('span', 'tiny', T('ناقص ' + (items.length - done), (items.length - done) + ' left')));
             prog.appendChild(pr);
@@ -4325,13 +4350,13 @@
                 body.appendChild(h('div', 'share-sec', L === 'en' ? c.en : c.ar));
                 g.forEach(function (it) {
                     var row = h('div', 'share-row' + (it.d ? ' is-done' : ''));
-                    var nm = h('span', 'nm', it.n);
+                    var nm = h('span', 'nm', it.n + (it.b ? ' · ' + it.b : ''));
                     nm.setAttribute('dir', 'auto');
                     row.appendChild(nm);
                     var q = Number(it.q) || 1;
                     var line = (Number(it.p) || 0) * q;
                     row.appendChild(h('span', 'pr', (q > 1 ? '×' + q : '') + (line ? (q > 1 ? ' · ' : '') + mny(line) + ' ' + cur : '')));
-                    if (it.d) row.appendChild(h('span', 'ok', T('جاهز', 'Ready')));
+                    if (it.d) row.appendChild(h('span', 'ok', T('جيبناه خلاص', 'Bought')));
                     body.appendChild(row);
                 });
             });
@@ -5409,7 +5434,10 @@
             var line = qty * price;
             total += line;
             var tr = h('tr');
-            [String(it.name || ''), String(qty), money(price), money(line)].forEach(function (v) {
+            var nameCell = String(it.name || '')
+                + (it.brand ? ' · ' + it.brand : '')
+                + (it.paid ? ' · ' + (en ? 'Bought' : 'جيبناه خلاص') : '');
+            [nameCell, String(qty), money(price), money(line)].forEach(function (v) {
                 var td = h('td', '', v);
                 td.style.cssText = 'padding:7px 6px;border-bottom:1px solid #eee';
                 tr.appendChild(td);
@@ -5418,11 +5446,15 @@
         });
         table.appendChild(tb);
         holder.appendChild(table);
-        var totRow = h('div', '', (en ? 'Total: ' : 'الإجمالي: ') + money(total) + ' ' + cur());
+        var totRow = h('div', '', (en ? 'List total: ' : 'إجمالي القايمة: ') + money(total) + ' ' + cur());
         totRow.style.cssText = 'margin-top:14px;font-weight:800;font-size:15px';
         holder.appendChild(totRow);
+        var tAll = totals();
+        var boughtRow = h('div', '', (en ? 'Bought so far: ' : 'اللي جبناه: ') + money(tAll.paid) + ' ' + cur());
+        boughtRow.style.cssText = 'margin-top:6px;font-size:13px;color:#666';
+        holder.appendChild(boughtRow);
         if (Number(S.budget)) {
-            var leftRow = h('div', '', (en ? 'Left in budget: ' : 'فاضل من الميزانية: ') + money(Number(S.budget) - total) + ' ' + cur());
+            var leftRow = h('div', '', (en ? 'Available to buy: ' : 'المتاح للشراء: ') + money(tAll.available) + ' ' + cur());
             leftRow.style.cssText = 'margin-top:6px;font-size:13px;color:#666';
             holder.appendChild(leftRow);
         }
