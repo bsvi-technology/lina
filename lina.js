@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v154';
+    window.__LINA_VER__ = 'v155';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -827,8 +827,6 @@
                 ['#/', t('home')],
                 ['#/list', listLabel()],
                 ['#/budget', en ? 'The budget' : 'الميزانية'],
-                ['#/journey', en ? 'Honeymoon' : 'شهر العسل'],
-                ['#/log', en ? 'Warranty and invoice photos' : 'الضمان وصور الفواتير'],
                 ['#/doc', en ? 'The deed' : 'قائمة المنقولات']
             ],
             after: true,
@@ -2082,6 +2080,8 @@
     }
 
     routes['log'] = function (root) {
+        /* الضمان وصور الفواتير بقت جوه شاشة الميزانية */
+        if (root && root.id === 'app' && !window.__linaInBudget) { go('#/budget'); return; }
         root.appendChild(h('h1', '', lang() === 'en' ? 'Warranty and invoice photos' : 'الضمان وصور الفواتير'));
         root.appendChild(h('p', 'muted', lang() === 'en'
             ? 'Every warranty you recorded, and every price change, in one place.'
@@ -2591,6 +2591,29 @@
             ? 'The lines above are their own numbers. These two come from your list, so you can see the gap.'
             : 'البنود اللي فوق أرقامها لوحدها. السطرين دول من القايمة نفسها عشان تشوف الفرق بينهم.'));
         root.appendChild(cross);
+
+        /* الضمان وصور الفواتير: مكانها هنا بعد الميزانية */
+        window.__linaInBudget = true;
+        try { routes['log'](root); } finally { window.__linaInBudget = false; }
+
+        /* شهر العسل: بعدهم، وقريبًا */
+        var honeymoon = h('div', 'card stack');
+        var hmTop = h('div', 'row');
+        hmTop.appendChild(h('h2', '', en ? 'Honeymoon' : 'شهر العسل'));
+        hmTop.appendChild(h('div', 'spacer'));
+        var hmBadge = h('span', 'badge', en ? 'Coming soon' : 'قريبًا');
+        hmTop.appendChild(hmBadge);
+        honeymoon.appendChild(hmTop);
+        honeymoon.appendChild(h('p', 'muted', en
+            ? 'Planning the honeymoon: where you go, how many days, and what it costs, inside the same budget.'
+            : 'تخطيط شهر العسل: هتروحوا فين، وكام يوم، وتكلفته كام، جوه نفس الميزانية.'));
+        var hmBtn = h('button', 'btn btn-soft btn-sm', en ? 'Honeymoon plans' : 'خطط شهر العسل');
+        hmBtn.type = 'button';
+        hmBtn.disabled = true;
+        hmBtn.style.opacity = '.55';
+        honeymoon.appendChild(hmBtn);
+        honeymoon.appendChild(h('div', 'tiny', en ? 'Coming soon' : 'قريبًا'));
+        root.appendChild(honeymoon);
     };
 
     routes['partner'] = function (root) {
@@ -5697,6 +5720,7 @@
     /* ---------------- journey ---------------- */
 
     routes['journey'] = function (root) {
+        if (root && root.id === 'app' && !window.__linaInBudget) { go('#/budget'); return; }
         var data = window.LINA_JOURNEY;
         root.appendChild(h('h1', '', lang() === 'en' ? 'Honeymoon' : 'شهر العسل'));
         root.appendChild(h('p', 'muted', t('journeySub')));
