@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v167';
+    window.__LINA_VER__ = 'v168';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -4871,7 +4871,8 @@
             ? 'Fill the deed details once; the list items and the totals come from your list automatically.'
             : 'املأ بيانات القائمة مرة واحدة، والبنود والإجمالي بييجوا من القايمة أوتوماتيك.'));
 
-        var requiredFields = data.app_fields.filter(function (f) { return f.required; });
+        /* صور البطاقات مالهاش حقول نص هنا: مكانها الوحيد كارت «صور البطاقات» تحت، واللي بيغذي الوثيقة والـPDF */
+        var requiredFields = data.app_fields.filter(function (f) { return f.required && f.type !== 'image'; });
         var missing = requiredFields.filter(function (f) { return !String(values[f.key] || '').trim(); });
         var readyCard = h('div', 'card stack');
         readyCard.appendChild(h('h2', '', lang() === 'en' ? 'Readiness check' : 'فحص الجاهزية'));
@@ -4986,7 +4987,7 @@
 
         DEED_GROUPS.forEach(function (group) {
             var fields = data.app_fields.filter(function (f) {
-                return f.key.split('_')[0] === group.id && f.required;
+                return f.key.split('_')[0] === group.id && f.required && f.type !== 'image';
             });
             if (!fields.length) return;
             var card = h('div', 'card stack');
