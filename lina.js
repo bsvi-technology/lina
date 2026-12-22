@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v171';
+    window.__LINA_VER__ = 'v172';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -2370,9 +2370,7 @@
             var provider = textInput(en ? 'Supplier / shop' : 'المورد / المحل', 'text', '');
             provider.input.value = draft.provider || '';
             body.appendChild(provider.wrap);
-            var bought = textInput(en ? 'Purchase date' : 'تاريخ الشراء', 'date', '');
-            bought.input.value = draft.boughtOn || '';
-            body.appendChild(bought.wrap);
+            /* تاريخ الشراء لسه مش بيتحفظ صح (شغال عليه) — مابنعرضش خانة بتضيّع القيمة */
             var years = textInput(en ? 'Warranty length (years)' : 'مدة الضمان (سنين)', 'number', '1');
             years.input.value = draft.years || '';
             body.appendChild(years.wrap);
@@ -2422,7 +2420,6 @@
             saveB.type = 'button';
             saveB.addEventListener('click', function () {
                 draft.provider = provider.input.value.trim();
-                draft.boughtOn = bought.input.value.trim();
                 draft.years = years.input.value.trim();
                 draft.policy = policy.input.value.trim();
                 draft.hotline = hotline.input.value.trim();
