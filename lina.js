@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v147';
+    window.__LINA_VER__ = 'v148';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -799,41 +799,24 @@
     function listLabel() {
         var en = lang() === 'en';
         if (roleOf() === 'bride') return en ? 'My trousseau' : 'جهازي';
-        if (roleOf() === 'merchant') return en ? 'My list' : 'قايمتي';
         return en ? 'My preparation' : 'تجهيزي';
     }
 
     /* ترتيب الشريط الجانبي زي ما صاحب المشروع طلبه بالحرف */
     function sidebarItems() {
         var en = lang() === 'en';
-        var merchant = S.profile && S.profile.accountType === 'merchant';
-        if (merchant) {
-            return {
-                nav: [
-                    ['#/market/shop', en ? 'My shop' : 'متجري'],
-                    ['#/market/all', en ? 'The market' : 'السوق']
-                ],
-                after: false,
-                rest: [
-                    ['#/feedback', en ? 'Complaints and suggestions' : 'الشكاوي والاقتراحات'],
-                    ['#/settings', t('settings')]
-                ]
-            };
-        }
         return {
             nav: [
                 ['#/', t('home')],
                 ['#/list', listLabel()],
                 ['#/budget', en ? 'The budget' : 'الميزانية'],
                 ['#/journey', en ? 'Honeymoon' : 'شهر العسل'],
-                ['#/market', en ? 'Vendors we buy from' : 'تجار نشتري منهم'],
                 ['#/log', en ? 'Warranty and invoice photos' : 'الضمان وصور الفواتير'],
                 ['#/doc', en ? 'The deed' : 'قائمة المنقولات']
             ],
             after: true,
             rest: [
                 ['#/partner', en ? 'Add a partner' : 'اضافه شريك'],
-                ['#/market/shop', en ? 'I am a merchant' : 'أنا تاجر'],
                 ['#/feedback', en ? 'Complaints and suggestions' : 'الشكاوي والاقتراحات'],
                 ['#/settings', t('settings')]
             ]
@@ -1014,19 +997,6 @@
             go('#/');
         });
 
-        var merchantLink = h('button', 'merchant-link', en ? 'I am a merchant' : 'أنا تاجر');
-        merchantLink.type = 'button';
-        merchantLink.addEventListener('click', function () {
-            accountType = 'merchant';
-            S.settings.roleChosen = true;
-            S.settings.pendingRole = 'merchant';
-            S.settings.theme = 'merchant';
-            save();
-            applyTheme();
-            paintBtn();
-            toast(en ? 'Merchant account' : 'حساب تاجر');
-        });
-        card.appendChild(merchantLink);
         root.appendChild(card);
     };
 
@@ -1289,7 +1259,8 @@
     routes[''] = function (root) {
         var p = S.profile;
         if (p.accountType === 'merchant') {
-            renderMerchantHome(root);
+            /* التاجر اتشال من التطبيق: البيانات لسه في الداتابيز، والباب مقفول لحد ما يرجع */
+            comingSoon(root);
             return;
         }
         var tot = totals();
@@ -2626,10 +2597,10 @@
         var roleCard = h('div', 'card stack');
         roleCard.appendChild(h('h2', '', t('accountTypeTitle')));
         roleCard.appendChild(h('p', 'muted', lang() === 'en'
-            ? 'Switch any time. A merchant account gets its own shop and products.'
-            : 'تقدر تغيّره وقت ما تحب. حساب التاجر ليه متجره ومنتجاته.'));
+            ? 'Switch any time.'
+            : 'تقدر تغيّره وقت ما تحب.'));
         var roleRow = h('div', 'row row-wrap');
-        [['groom', lang() === 'en' ? 'Groom' : 'عريس'], ['bride', lang() === 'en' ? 'Bride' : 'عروسة'], ['merchant', lang() === 'en' ? 'Merchant' : 'تاجر']].forEach(function (pair) {
+        [['groom', lang() === 'en' ? 'Groom' : 'عريس'], ['bride', lang() === 'en' ? 'Bride' : 'عروسة']].forEach(function (pair) {
             var isOn = roleOf() === pair[0];
             var rb = h('button', 'btn btn-sm' + (isOn ? '' : ' btn-soft'), pair[1]);
             rb.type = 'button';
@@ -2670,12 +2641,6 @@
             { id: 'groom', label: t('themeGroom'), colors: ['#0a0a0a', '#ffd60a'] },
             { id: 'light', label: t('themeLight'), colors: ['#f4f6fb', '#1f7bff'] }
         ];
-        if (roleOf() === 'merchant') {
-            themeOpts = [
-                { id: 'merchant', label: lang() === 'en' ? 'Neutral' : 'محايد', colors: ['#0f1115', '#4f8cff'] },
-                { id: 'light', label: t('themeLight'), colors: ['#f4f6fb', '#1f7bff'] }
-            ];
-        }
         themeOpts.forEach(function (th) {
             var cell = h('div', 'swatch-cell');
             var b = h('button', 'swatch' + (S.settings.theme === th.id ? ' is-on' : ''));
@@ -2727,17 +2692,7 @@
             })();
         }
 
-        if (p.accountType === 'merchant') {
-            var shopCard = h('div', 'card stack');
-            shopCard.appendChild(h('h2', '', lang() === 'en' ? 'My shop' : 'متجري'));
-            shopCard.appendChild(h('p', 'muted', lang() === 'en'
-                ? 'Add your shop details and products; customers see published shops.'
-                : 'ضيف بيانات متجرك ومنتجاتك، والعملاء بيشوفوا المتاجر المنشورة.'));
-            var shopBtn = h('button', 'btn btn-soft', lang() === 'en' ? 'Open my shop' : 'افتح متجري');
-            shopBtn.type = 'button';
-            shopBtn.addEventListener('click', function () { go('#/market'); });
-            shopCard.appendChild(shopBtn);
-            root.appendChild(shopCard);
+        if (false) {
         }
 
 
@@ -5971,7 +5926,24 @@
         });
     }
 
+    function comingSoon(root) {
+        var en = lang() === 'en';
+        var card = h('div', 'card stack');
+        card.appendChild(h('h2', '', en ? 'Merchants are coming soon' : 'قسم التجار جاي قريبًا'));
+        card.appendChild(h('p', 'muted', en
+            ? 'Shops and products are not open in the app yet. Your list and the rest of the app work as usual.'
+            : 'المتاجر والمنتجات لسه مش مفتوحة في التطبيق. قايمتك وباقي التطبيق شغالين عادي.'));
+        var back = h('button', 'btn btn-soft', en ? 'Back to my list' : 'ارجع لقايمتي');
+        back.type = 'button';
+        back.addEventListener('click', function () { go('#/list'); });
+        card.appendChild(back);
+        root.appendChild(card);
+    }
+
     routes['market'] = function (root, sub) {
+        comingSoon(root);
+        return;
+        /* eslint-disable no-unreachable */
         var subTab = (sub && sub[0]) || '';
         /* حساب مش تاجر بيدخل «متجري»: نوديه على خطوة التحويل مش على السوق */
         if (subTab === 'shop' && roleOf() !== 'merchant') {
@@ -7378,20 +7350,6 @@
             cards.appendChild(b);
         });
         inner.appendChild(cards);
-
-        /* التاجر بعيد عن اختيار العروسين، صغير على الجناب */
-        var merch = h('button', 'btn btn-ghost btn-sm', en ? "I'm a merchant" : 'أنا تاجر');
-        merch.type = 'button';
-        merch.style.cssText = 'margin-top:16px;align-self:flex-end;font-size:12.5px;opacity:.7;padding:6px 10px;';
-        merch.addEventListener('click', function () {
-            S.settings = S.settings || {};
-            sessionRole = 'merchant';
-            S.settings.theme = 'merchant';
-            roleGateDone = true;
-            applyTheme();
-            render();
-        });
-        inner.appendChild(merch);
 
         wrap.appendChild(inner);
         app.appendChild(wrap);
