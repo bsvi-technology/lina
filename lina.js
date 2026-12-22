@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v142';
+    window.__LINA_VER__ = 'v143';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -609,6 +609,8 @@
             var ovRoot = document.getElementById('overlay-root');
             if (ovRoot) ovRoot.innerHTML = '';
             document.body.classList.remove('has-docbar');
+            /* الشاشة الجديدة تبدأ من فوق: زرار إضافة بند وهيدر القايمة يبانوا من غير تمرير */
+            window.scrollTo(0, 0);
         }
         /* الصفحات القانونية بتتفتح من غير حساب: لازم تقدر تقرا الخصوصية والشروط قبل ما تعمل حساب */
         /* لوحة المالك كمان مسار مفتوح من غير جلسة مستخدم: هي بتعمل بوابة لوحدها */
