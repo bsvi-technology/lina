@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v135';
+    window.__LINA_VER__ = 'v136';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -7322,7 +7322,7 @@
             b.type = 'button';
             b.style.cssText = 'flex:1 1 0;max-width:250px;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;border-radius:24px;overflow:hidden;';
             var win = h('span', 'rg-win');
-            win.style.cssText = 'display:block;width:100%;aspect-ratio:1/1;background-image:url(\'./icons/splash-hero.png\');background-size:250% auto;background-position:' + (row[3] === 'left' ? '2% 14%' : '98% 14%') + ';background-repeat:no-repeat;';
+            win.style.cssText = 'display:block;width:100%;aspect-ratio:1/1;background-image:url(\'./icons/splash-hero.png\');background-size:250% auto;background-position:' + (row[3] === 'left' ? '8% 12%' : '84% 12%') + ';background-repeat:no-repeat;';
             b.appendChild(win);
             var txt = h('span', 'rg-txt');
             txt.style.cssText = 'display:flex;flex-direction:column;gap:2px;padding:10px 8px 14px;';
