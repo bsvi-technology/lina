@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v140';
+    window.__LINA_VER__ = 'v141';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -1133,10 +1133,20 @@
                 + (tot.committed > 0 ? (lang() === 'en' ? ' · committed, unpaid: ' : ' · محجوز ولم يُدفع: ') + money(tot.committed) + ' ' + cur() : ''))
             : (lang() === 'en' ? 'No budget set yet' : 'لسه محددتش ميزانية')));
         head.appendChild(headMain);
-        var pdfBtn = h('button', 'btn btn-sm', lang() === 'en' ? 'Download PDF' : 'حمّل PDF');
+        var headActs = h('div', 'row row-wrap');
+        headActs.style.gap = '8px';
+        /* إضافة بند من فوق القايمة نفسها، ظاهرة من غير تمرير وبتشتغل مع أي فلتر */
+        var addTop = h('button', 'btn btn-sm', lang() === 'en' ? 'Add item' : 'إضافة بند');
+        addTop.type = 'button';
+        addTop.appendChild(svg(ICON.plus));
+        addTop.appendChild(h('span', '', lang() === 'en' ? ' Add item' : ' إضافة بند'));
+        addTop.addEventListener('click', function () { openItem(null); });
+        headActs.appendChild(addTop);
+        var pdfBtn = h('button', 'btn btn-sm btn-soft', lang() === 'en' ? 'Download PDF' : 'حمّل PDF');
         pdfBtn.type = 'button';
         pdfBtn.addEventListener('click', function () { downloadListPdf(pdfBtn); });
-        head.appendChild(pdfBtn);
+        headActs.appendChild(pdfBtn);
+        head.appendChild(headActs);
         root.appendChild(head);
 
         var miniRow = h('div', 'row row-wrap');
