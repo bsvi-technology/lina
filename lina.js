@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v144';
+    window.__LINA_VER__ = 'v146';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -643,6 +643,14 @@
         /* مسار لوحة المالك مالوش علاقة بجلسة المستخدم: بيدخل بهوية الإدمن لوحده */
         if (path === '/admin') { renderAdmin(app); return; }
         /* شاشة الدور أول حاجة في كل فتحة للتطبيق، حتى لو فيه جلسة أو دور محفوظ */
+        /* اللي سجّل خلاص وعدّى التسجيل بيدخل على القايمة على طول: لا صورة ولا اختيار دور ولا دخول */
+        try {
+            var pType = S.profile && S.profile.accountType;
+            if (gateSess && (pType === 'bride' || pType === 'groom' || pType === 'merchant')) {
+                roleGateDone = true;
+                sessionRole = pType;
+            }
+        } catch (e) { /* ignore */ }
         if (!isLegal && !roleGateDone) { renderRoleGate(app); return; }
         if (!gateSess && !isLegal) { renderAuthGate(app); return; }
         if (gateSess) { gateMode = 'signin'; gateCtx = null; }
@@ -1159,21 +1167,6 @@
         head.appendChild(headActs);
         root.appendChild(head);
 
-        var miniRow = h('div', 'row row-wrap');
-        var depBtn = h('button', 'btn btn-ghost btn-sm', lang() === 'en' ? 'Deposit record' : 'سجل العربون');
-        depBtn.type = 'button';
-        depBtn.addEventListener('click', function () { go('#/deposit'); });
-        miniRow.appendChild(depBtn);
-        var shareBtn = h('button', 'btn btn-ghost btn-sm', lang() === 'en' ? 'Send the list (view only)' : 'ابعت القايمة (قراءة بس)');
-        shareBtn.type = 'button';
-        shareBtn.addEventListener('click', function () { go('#/share'); });
-        miniRow.appendChild(shareBtn);
-        /* تحميل القايمة PDF: مكان واحد بس، تحت القايمة مش في هيدرها */
-        var pdfBtn = h('button', 'btn btn-ghost btn-sm', lang() === 'en' ? 'Download PDF' : 'حمّل PDF');
-        pdfBtn.type = 'button';
-        pdfBtn.addEventListener('click', function () { downloadListPdf(pdfBtn); });
-        miniRow.appendChild(pdfBtn);
-        root.appendChild(miniRow);
 
         /* كام بند خلص من القايمة */
         var doneCount = S.items.filter(function (it) { return it.done; }).length;
@@ -2576,6 +2569,28 @@
         });
         acctCard.appendChild(acctSave);
         root.appendChild(acctCard);
+
+        /* أدوات القايمة: سجل العربون، تحميل PDF، وابعت القايمة — مكانها الإعدادات */
+        var listActs = h('div', 'card stack');
+        listActs.appendChild(h('h2', '', lang() === 'en' ? 'List actions' : 'أدوات القايمة'));
+        listActs.appendChild(h('p', 'muted', lang() === 'en'
+            ? 'The deposit record, the PDF of the list, and the read-only link.'
+            : 'سجل العربون، وتحويل القايمة PDF، ولينك القراءة بس.'));
+        var actRow = h('div', 'row row-wrap');
+        var setDep = h('button', 'btn btn-soft btn-sm', lang() === 'en' ? 'Deposit record' : 'سجل العربون');
+        setDep.type = 'button';
+        setDep.addEventListener('click', function () { go('#/deposit'); });
+        actRow.appendChild(setDep);
+        var setPdf = h('button', 'btn btn-soft btn-sm', lang() === 'en' ? 'Download PDF' : 'حمّل PDF');
+        setPdf.type = 'button';
+        setPdf.addEventListener('click', function () { downloadListPdf(setPdf); });
+        actRow.appendChild(setPdf);
+        var setShare = h('button', 'btn btn-soft btn-sm', lang() === 'en' ? 'Send the list (view only)' : 'ابعت القايمة (قراءة بس)');
+        setShare.type = 'button';
+        setShare.addEventListener('click', function () { go('#/share'); });
+        actRow.appendChild(setShare);
+        listActs.appendChild(actRow);
+        root.appendChild(listActs);
 
         var chBtn = h('button', 'btn btn-soft btn-sm', lang() === 'en' ? 'Change password' : 'تغيير الباسورد');
         chBtn.type = 'button';
