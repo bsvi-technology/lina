@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v149';
+    window.__LINA_VER__ = 'v150';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -5371,7 +5371,14 @@
         holder.style.width = '800px';
         holder.style.background = '#ffffff';
         holder.style.padding = '28px';
-        holder.appendChild(h('h1', '', en ? 'Wedding preparation list' : 'قايمة تجهيز الجواز'));
+        /* html2canvas بيرسم النص بالخط اللي في CSS؛ خط Cairo في الكانفس بيطلع حروف عربية مقطّعة،
+           فبنرسم الـPDF بخط النظام اللي بيشكّل العربي صح */
+        holder.style.fontFamily = 'Arial, "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif';
+        var pdfTitle = h('h1', '', en ? 'Wedding preparation list' : 'قايمة تجهيز الجواز');
+        /* letter-spacing السالب بيكسر تشكيل العربي في html2canvas، فبنصفّره هنا */
+        pdfTitle.style.letterSpacing = '0';
+        pdfTitle.style.fontFamily = 'Arial, "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif';
+        holder.appendChild(pdfTitle);
         var who = (S.profile && S.profile.name) || '';
         var metaTxt = who + (who ? ' · ' : '') + new Date().toLocaleDateString('en-GB');
         var meta = h('div', '', metaTxt);
@@ -5421,7 +5428,8 @@
             holder.appendChild(leftRow);
         }
         document.body.appendChild(holder);
-        invoiceImagesFor(items).then(function (imgs) {
+        var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+        fontsReady.then(function () { return invoiceImagesFor(items); }).then(function (imgs) {
             return buildDocPdf(holder, { appendix: imgs });
         }).then(function (info) {
             if (holder.parentNode) holder.remove();
