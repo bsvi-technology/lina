@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v137';
+    window.__LINA_VER__ = 'v138';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -617,12 +617,9 @@
         var gateSess = getSession();
         /* مسار لوحة المالك مالوش علاقة بجلسة المستخدم: بيدخل بهوية الإدمن لوحده */
         if (path === '/admin') { renderAdmin(app); return; }
-        if (!gateSess && !isLegal) {
-            /* شاشة الدور أول حاجة في كل فتحة للتطبيق، حتى لو فيه دور محفوظ من قبل */
-            if (!roleGateDone) { renderRoleGate(app); return; }
-            renderAuthGate(app);
-            return;
-        }
+        /* شاشة الدور أول حاجة في كل فتحة للتطبيق، حتى لو فيه جلسة أو دور محفوظ */
+        if (!isLegal && !roleGateDone) { renderRoleGate(app); return; }
+        if (!gateSess && !isLegal) { renderAuthGate(app); return; }
         if (gateSess) { gateMode = 'signin'; gateCtx = null; }
         setTimeout(function () { fixDateInputs(document); }, 0);
         if (gateSess && gateSess.userId) markCodeOk(gateSess.userId);
@@ -3157,8 +3154,8 @@
     function signOut() {
         try {
             if (S && S.settings) {
-                /* الدور بيفضل على الجهاز بعد الخروج: بنرجع لشاشة الاسم والباسورد مش لشاشة الدور */
-                if (!S.settings.pendingRole) S.settings.pendingRole = (S.profile && S.profile.accountType) || '';
+                /* بعد الخروج بنرجع لشاشة الاسم والباسورد بالدور اللي في الجلسة، من غير ما نحفظ حاجة */
+                if (!sessionRole) sessionRole = (S.profile && S.profile.accountType) || '';
                 save();
             }
         } catch (e) { /* ignore */ }
@@ -7098,8 +7095,7 @@
     function roleOf() {
         var t = S.profile && S.profile.accountType;
         if (t === 'bride' || t === 'merchant' || t === 'groom') return t;
-        var pend = S.settings && S.settings.pendingRole;
-        if (pend === 'bride' || pend === 'groom' || pend === 'merchant') return pend;
+        if (sessionRole === 'bride' || sessionRole === 'merchant' || sessionRole === 'groom') return sessionRole;
         return '';
     }
 
@@ -7324,9 +7320,6 @@
             var b = h('button', 'rg-card rg-' + row[0]);
             b.type = 'button';
             b.style.cssText = 'flex:1 1 0;max-width:250px;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;border-radius:24px;overflow:hidden;';
-            if (roleOf() === row[0]) {
-                b.style.boxShadow = '0 0 0 2px rgba(255,255,255,.55) inset';
-            }
             var win = h('span', 'rg-win');
             win.style.cssText = 'display:block;width:100%;aspect-ratio:1/1;background-image:url(\'./icons/splash-hero.png\');background-size:250% auto;background-position:' + (row[3] === 'left' ? '8% 12%' : '84% 12%') + ';background-repeat:no-repeat;';
             b.appendChild(win);
@@ -7336,13 +7329,11 @@
             txt.appendChild(h('span', 'rg-sub2', row[2])).style.cssText = 'font-size:12.5px;opacity:.8;line-height:1.5;';
             b.appendChild(txt);
             b.addEventListener('click', function () {
+                /* الاختيار بيلوّن الجلسة دي بس؛ الحفظ بيحصل لما التسجيل يخلص */
                 S.settings = S.settings || {};
-                S.settings.roleChosen = true;
-                S.settings.pendingRole = row[0];
+                sessionRole = row[0];
                 S.settings.theme = row[0];
-                if (S.profile) S.profile.accountType = row[0];
                 roleGateDone = true;
-                save();
                 applyTheme();
                 render();
             });
@@ -7356,12 +7347,9 @@
         merch.style.cssText = 'margin-top:16px;align-self:flex-end;font-size:12.5px;opacity:.7;padding:6px 10px;';
         merch.addEventListener('click', function () {
             S.settings = S.settings || {};
-            S.settings.roleChosen = true;
-            S.settings.pendingRole = 'merchant';
+            sessionRole = 'merchant';
             S.settings.theme = 'merchant';
-            if (S.profile) S.profile.accountType = 'merchant';
             roleGateDone = true;
-            save();
             applyTheme();
             render();
         });
@@ -7547,10 +7535,16 @@
                     storeSession(session);
                     /* الدور والاسم بيتحفظوا على الحساب نفسه عشان يفضلوا على أي جهاز */
                     try {
-                        S.profile = S.profile || { name: (ctx && ctx.name) || '', phone: (ctx && ctx.phone) || '', city: '', accountType: roleOf() || 'groom' };
+                        var chosen = roleOf() || 'groom';
+                        S.profile = S.profile || { name: (ctx && ctx.name) || '', phone: (ctx && ctx.phone) || '', city: '', accountType: chosen };
                         if (!S.profile.phone && ctx && ctx.phone) S.profile.phone = ctx.phone;
                         if (!S.profile.name && ctx && ctx.name) S.profile.name = ctx.name;
-                        if (!S.profile.accountType) S.profile.accountType = roleOf() || 'groom';
+                        S.profile.accountType = chosen;
+                        /* هنا بس بنحفظ الدور: التسجيل خلص */
+                        S.settings = S.settings || {};
+                        S.settings.pendingRole = chosen;
+                        S.settings.theme = chosen;
+                        S.settings.roleChosen = true;
                         save();
                         pushProfile(authHeaders());
                     } catch (e) { /* ignore */ }
@@ -7744,6 +7738,8 @@
     var gateMode = 'signin', gateCtx = null;
     /* لكل فتحة صفحة: الدور لازم يتاخد من جديد قبل شاشة الدخول */
     var roleGateDone = false;
+    /* الدور المختار في الجلسة دي بس: مش بيتحفظ غير لما التسجيل يخلص */
+    var sessionRole = '';
 
     function renderAuthGate(app, mode, ctx) {
         if (!mode) { mode = gateMode; ctx = ctx || gateCtx; }
@@ -7913,8 +7909,9 @@
 
     /* ---------------- boot ---------------- */
 
-    /* الفتحة الجديدة بتبدأ من شاشة الدور: مفيش جلسة محفوظة بتعدّي عليها */
-    try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ }
+    /* الفتحة الجديدة بتبدأ من شاشة الدور. الجلسة بتفضل (اللي سجّل بيدخل على قايمته)،
+       والدور المحفوظ مش بيتعدّى الاختيار قبل ما التسجيل يخلص */
+    try { if (S && S.settings) { S.settings.pendingRole = ''; } } catch (e) { /* ignore */ }
 
     var SHARE_PARAM = '';
     try { SHARE_PARAM = (new URLSearchParams(location.search).get('s') || '').trim(); } catch (e) { SHARE_PARAM = ''; }
