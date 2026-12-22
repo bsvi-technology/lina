@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v174';
+    window.__LINA_VER__ = 'v175';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -2378,9 +2378,91 @@
             });
     }
 
+    /* قراءة بطاقة الرقم القومي: مرورين — نص كامل (عربي+إنجليزي) للاسم والعنوان والتواريخ،
+       ومرور أرقام بس لرقم البطاقة الـ١٤، وبعدها تحقّق من شكل الرقم قبل ما نعبّي بيه.
+       كله على الجهاز، والصورة مابتطلعش من التليفون. */
+    function ocrIdCard(dataUrl) {
+        return loadScriptOnce(TESS_CDN).then(function () {
+            if (!window.Tesseract) throw new Error('no-tesseract');
+            return window.Tesseract.createWorker('ara+eng', 1, { logger: function () { } }).then(function (worker) {
+                return worker.recognize(dataUrl).then(function (res) {
+                    var full = (res && res.data && res.data.text) || '';
+                    try { worker.terminate(); } catch (e) { /* ignore */ }
+                    return full;
+                }, function (err) {
+                    try { worker.terminate(); } catch (e) { /* ignore */ }
+                    throw err;
+                });
+            });
+        }).then(function (full) {
+            return window.Tesseract.createWorker('eng', 1, { logger: function () { } }).then(function (w2) {
+                return w2.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '6' })
+                    .then(function () { return w2.recognize(dataUrl); })
+                    .then(function (r2) {
+                        var digits = (r2 && r2.data && r2.data.text) || '';
+                        try { w2.terminate(); } catch (e) { /* ignore */ }
+                        return { full: full, digits: digits };
+                    }, function () {
+                        try { w2.terminate(); } catch (e) { /* ignore */ }
+                        return { full: full, digits: '' };
+                    });
+            });
+        }).then(function (r) { return parseIdCard(r.full, r.digits); });
+    }
+
+    /* رقم قومي مصري: ١٤ رقم، أول رقم قرن (2 أو 3)، بعده تاريخ ميلاد صحيح، وبعده كود محافظة */
+    function validEgyptianId(id) {
+        if (!/^[23]\d{13}$/.test(String(id || ''))) return false;
+        var yy = Number(id.substr(1, 2)), mm = Number(id.substr(3, 2)), dd = Number(id.substr(5, 2));
+        var year = (id[0] === '2' ? 1900 : 2000) + yy;
+        var dt = new Date(Date.UTC(year, mm - 1, dd));
+        if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== mm - 1 || dt.getUTCDate() !== dd) return false;
+        var gov = Number(id.substr(7, 2));
+        return (gov >= 1 && gov <= 35) || gov === 88;
+    }
+
+    function parseIdCard(fullText, digitsText) {
+        var out = { idNumber: '', name: '', address: '', dob: '' };
+        var t = String(fullText || '').replace(/[\u200e\u200f\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+        var d = String(digitsText || '').replace(/[^0-9]/g, ' ');
+
+        var cands = (t.replace(/[^0-9]/g, ' ').match(/\d{14}/g) || []);
+        if (!cands.length) cands = (d.match(/\d{14}/g) || []);
+        if (!cands.length) {
+            var joined = d.replace(/\s+/g, '');
+            for (var i = 0; i + 14 <= joined.length; i++) {
+                var w = joined.substr(i, 14);
+                if (validEgyptianId(w)) { cands.push(w); break; }
+            }
+        }
+        var good = cands.filter(validEgyptianId)[0];
+        if (good) out.idNumber = good;
+
+        var nm = /(?:الاسم|الاسم\s*الكامل)\s*[:\-]?\s*([\u0600-\u06FF][\u0600-\u06FF\s]{5,50})/.exec(t);
+        if (nm) out.name = nm[1].replace(/[\u200e\u200f\u2066-\u2069]/g, '').replace(/\s+(العنوان|تاريخ|محل|الجنس|بطاقة|جمهورية).*$/, '').trim();
+
+        var ad = /(?:العنوان|محل\s*الإقامة)\s*[:\-]?\s*([\u0600-\u06FF0-9\s\-]{8,90})/.exec(t);
+        if (ad) out.address = ad[1].replace(/\s+(تاريخ|محل الميلاد|الجنس|بطاقة|جمهورية).*$/, '').trim();
+        if (!out.address) {
+            /* لو الكلمة نفسها اتقرت غلط: ناخد السطر اللي فيه شارع/عمارة/دور */
+            var addrLines = String(fullText || '').split(/[\n]/).map(function (x) { return x.trim(); }).filter(Boolean);
+            var streetLine = addrLines.filter(function (ln) {
+                return /شارع|ش\.|عمارة|الدور|الإقامة|الاقامة/.test(ln) && !/تاريخ|بطاقة|جمهورية/.test(ln);
+            })[0];
+            if (streetLine) {
+                out.address = streetLine.replace(/[\u200e\u200f\u2066-\u2069]/g, '')
+                    .replace(/^.*?(?:العنوان|محل\s*الإقامة)\s*[:\-]?\s*/, '').trim().slice(0, 90);
+            }
+        }
+
+        var dob = /(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/.exec(t);
+        if (dob) out.dob = dob[3] + '-' + ('0' + dob[2]).slice(-2) + '-' + ('0' + dob[1]).slice(-2);
+        return out;
+    }
+
     /* استخراج أولي من نص الشهادة: تواريخ، رقم بوليصة، خط ساخن، مورد، وباقي السطور كملاحظات */
     function parseWarrantyText(raw) {
-        var out = { boughtOn: '', policy: '', hotline: '', provider: '', notes: '' };
+        var out = { boughtOn: '', policy: '', hotline: '', provider: '', notes: '', years: '' };
         var t = String(raw || '').replace(/[\u200e\u200f\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
         if (!t) return out;
 
@@ -2423,6 +2505,14 @@
                 return ln.length >= 4 && ln.length <= 60 && !/\d{4}/.test(ln) &&
                     !/ضمان|تاريخ|خط ساخن|ملاحظات|warranty|date|hotline|notes|certificate/i.test(ln);
             })[0] || '');
+        }
+
+        /* مدة الضمان بالسنين: «3 years» / «٣ سنين» / «ضمان 5 سنوات» */
+        var yrs = /(\d{1,2})\s*(?:years?|yrs?|سنة|سنين|سنوات|عام|أعوام)/i.exec(t) ||
+            /(?:ضمان|warranty)[^0-9]{0,12}(\d{1,2})/i.exec(t);
+        if (yrs) {
+            var yn = Number(yrs[1]);
+            if (yn >= 1 && yn <= 30) out.years = String(yn);
         }
 
         /* الملاحظات: باقي النص من غير السطور اللي اتاخدت */
@@ -2529,6 +2619,7 @@
                     if (got.hotline) { hotline.input.value = got.hotline; any = true; }
                     if (got.notes && !notes.input.value.trim()) { notes.input.value = got.notes; any = true; }
                     if (got.boughtOn) { boughtInput.value = isoToDMY(got.boughtOn); any = true; }
+                    if (got.years && !years.input.value.trim()) { years.input.value = got.years; any = true; }
                     ocrNote.textContent = any
                         ? (en ? 'Filled from the photo. Check every line and correct it before saving.' : 'اتعبّت من الصورة. راجع كل سطر وصححه قبل الحفظ.')
                         : (en ? 'Nothing clear came out of the photo. Fill it yourself.' : 'مفيش حاجة واضحة طلعت من الصورة. اكتب البيانات بنفسك.');
@@ -4914,7 +5005,7 @@
        الأول عشان مايتلاشاش لما يرفع صورة بعد ما يكتب. */
     var docCollectHook = null;
 
-    function idPhotoField(labelText, key, p) {
+    function idPhotoField(labelText, key, p, onPhoto) {
         var wrap = h('div', 'field');
         wrap.style.flex = '1 1 150px';
         wrap.style.minWidth = '0';
@@ -4942,6 +5033,7 @@
                 p[key] = dataUrl;
                 save();
                 render();
+                if (typeof onPhoto === 'function') { try { onPhoto(key, dataUrl); } catch (e) { /* ignore */ } }
             });
         });
         cam.addEventListener('click', function () { input.setAttribute('capture', 'environment'); input.click(); });
@@ -5337,8 +5429,31 @@
         var ids = h('div', 'card stack');
         ids.appendChild(h('h2', '', lang() === 'en' ? 'ID photos' : 'صور البطاقات'));
         var idRow = h('div', 'row row-wrap');
-        idRow.appendChild(idPhotoField(lang() === 'en' ? 'Husband ID' : 'بطاقة الزوج', 'groomId', S.profile));
-        idRow.appendChild(idPhotoField(lang() === 'en' ? 'Wife ID' : 'بطاقة الزوجة', 'brideId', S.profile));
+        /* بعد رفع صورة البطاقة: قراءة على الجهاز وتعبئة الاسم والرقم والعنوان، والمستخدم يراجع ويصحح */
+        function fillFromIdCard(which, dataUrl) {
+            var prefix = which === 'groomId' ? 'husband' : 'wife';
+            toast(lang() === 'en' ? 'Reading the ID card…' : 'بقرا صورة البطاقة…');
+            ocrIdCard(dataUrl).then(function (res) {
+                var got = [];
+                if (res.name) { values[prefix + '_full_name'] = res.name; got.push(lang() === 'en' ? 'name' : 'الاسم'); }
+                if (res.idNumber) { values[prefix + '_national_id'] = res.idNumber; got.push(lang() === 'en' ? 'ID number' : 'الرقم القومي'); }
+                if (res.address) { values[prefix + '_address'] = res.address; got.push(lang() === 'en' ? 'address' : 'العنوان'); }
+                if (got.length) {
+                    save();
+                    render();
+                    toast((lang() === 'en' ? 'Filled from the card: ' : 'اتعبت من البطاقة: ') + got.join('، ') +
+                        (lang() === 'en' ? '. Check it and correct anything wrong.' : '. راجعها وصحح اللي ناقص.'));
+                } else {
+                    toast(lang() === 'en'
+                        ? 'Could not read the card. Type the data yourself or take a clearer photo.'
+                        : 'مقدرناش نقرا البطاقة. اكتب البيانات بنفسك أو صوّرها تاني في نور أحسن.');
+                }
+            }, function () {
+                toast(lang() === 'en' ? 'Could not read the card. Type the data yourself.' : 'مقدرناش نقرا البطاقة. اكتب البيانات بنفسك.');
+            });
+        }
+        idRow.appendChild(idPhotoField(lang() === 'en' ? 'Husband ID' : 'بطاقة الزوج', 'groomId', S.profile, fillFromIdCard));
+        idRow.appendChild(idPhotoField(lang() === 'en' ? 'Wife ID' : 'بطاقة الزوجة', 'brideId', S.profile, fillFromIdCard));
         ids.appendChild(idRow);
         form.appendChild(ids);
         root.appendChild(form);
