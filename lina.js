@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v132';
+    window.__LINA_VER__ = 'v133';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -404,7 +404,26 @@
         try { syncStart(); } catch (e) { /* ignore */ }
     }
 
-    function lang() { return S.settings.lang === 'en' ? 'en' : 'ar'; }
+    /* اللغة على الجهاز: بتفضل محفوظة حتى قبل ما يكون فيه حساب، وبتتطبّق على شاشات الدخول */
+    var LANG_KEY = 'lina.lang';
+    function deviceLang() {
+        try { var v = localStorage.getItem(LANG_KEY); return (v === 'en' || v === 'ar') ? v : ''; } catch (e) { return ''; }
+    }
+    function rememberLang(code) {
+        try { localStorage.setItem(LANG_KEY, code === 'en' ? 'en' : 'ar'); } catch (e) { /* ignore */ }
+    }
+    function lang() {
+        var v = (S && S.settings && S.settings.lang) || deviceLang();
+        return v === 'en' ? 'en' : 'ar';
+    }
+    function setLang(code) {
+        var c = code === 'en' ? 'en' : 'ar';
+        S.settings = S.settings || {};
+        S.settings.lang = c;
+        rememberLang(c);
+        try { save(); } catch (e) { /* ignore */ }
+        applyTheme();
+    }
     function t(key) {
         var pack = STR[lang()] || STR.ar;
         return pack[key] != null ? pack[key] : (STR.ar[key] || key);
@@ -529,6 +548,10 @@
         }
         if (roleOf() === 'merchant' && th !== 'light' && th !== 'merchant') th = 'merchant';
         /* لو لسه مختارش عريس ولا عروسة: شكل محايد للعرض بس، من غير ما يتحفظ أي دور أو ثيم */
+        if (!(S.settings && S.settings.lang) && deviceLang()) {
+            S.settings = S.settings || {};
+            S.settings.lang = deviceLang();
+        }
         document.documentElement.setAttribute('data-theme', th || 'neutral');
         document.documentElement.setAttribute('lang', lang());
         document.documentElement.setAttribute('dir', isRTL() ? 'rtl' : 'ltr');
@@ -594,7 +617,12 @@
         var gateSess = getSession();
         /* مسار لوحة المالك مالوش علاقة بجلسة المستخدم: بيدخل بهوية الإدمن لوحده */
         if (path === '/admin') { renderAdmin(app); return; }
-        if (!gateSess && !isLegal) { renderAuthGate(app); return; }
+        if (!gateSess && !isLegal) {
+            if (!roleOf()) { renderRoleGate(app); return; }
+            renderAuthGate(app);
+            return;
+        }
+        if (gateSess) { gateMode = 'signin'; gateCtx = null; }
         setTimeout(function () { fixDateInputs(document); }, 0);
         if (gateSess && gateSess.userId) markCodeOk(gateSess.userId);
         app.innerHTML = '';
@@ -2644,8 +2672,7 @@
             var b = h('button', S.settings.lang === pair[0] ? 'is-on' : '', pair[1]);
             b.type = 'button';
             b.addEventListener('click', function () {
-                S.settings.lang = pair[0];
-                save();
+                setLang(pair[0]);
                 render();
             });
             lseg.appendChild(b);
@@ -3117,6 +3144,9 @@
                     idNumber: m.idNumber || ''
                 };
                 S.settings.roleChosen = true;
+                /* الثيم بيتبع الدور المحفوظ على الحساب: عريس أسود وأصفر، عروسة وردي */
+                if (!S.settings.theme) S.settings.theme = S.profile.accountType;
+                if (!S.settings.pendingRole) S.settings.pendingRole = S.profile.accountType;
                 save();
                 applyTheme();
                 render();
@@ -3126,9 +3156,8 @@
     function signOut() {
         try {
             if (S && S.settings) {
-                S.settings.theme = '';
-                S.settings.pendingRole = '';
-                S.settings.roleChosen = false;
+                /* الدور بيفضل على الجهاز بعد الخروج: بنرجع لشاشة الاسم والباسورد مش لشاشة الدور */
+                if (!S.settings.pendingRole) S.settings.pendingRole = (S.profile && S.profile.accountType) || '';
                 save();
             }
         } catch (e) { /* ignore */ }
@@ -7140,6 +7169,17 @@
     function gateShell(app, sub) {
         app.innerHTML = '';
         var wrap = h('div', 'gate');
+        /* مفتاح اللغة موجود في كل شاشات الدخول: بيغيّر الاتجاه والكلام فورًا ويفضل محفوظ */
+        var topBar = h('div', 'gate-top');
+        topBar.style.cssText = 'display:flex;justify-content:flex-end;width:100%;margin-bottom:6px;';
+        var langBtn = h('button', 'btn btn-ghost btn-sm', lang() === 'en' ? 'العربية' : 'English');
+        langBtn.type = 'button';
+        langBtn.addEventListener('click', function () {
+            setLang(lang() === 'en' ? 'ar' : 'en');
+            render();
+        });
+        topBar.appendChild(langBtn);
+        wrap.appendChild(topBar);
         var brand = h('div', 'gate-brand');
         var lg = h('img', 'gate-logo');
         lg.src = './icons/icon-192.png';
@@ -7243,6 +7283,94 @@
     }
 
     /* شاشة الدخول: اسم وباسورد */
+    /* شاشة الدور قبل الدخول: عريس أو عروسة، والثيم بيتغيّر فورًا من غير ما يتحفظ قبل الاختيار */
+    function roleArt(kind) {
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 120 140');
+        svg.setAttribute('aria-hidden', 'true');
+        var el = function (name, attrs) {
+            var n = document.createElementNS('http://www.w3.org/2000/svg', name);
+            Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+            svg.appendChild(n);
+            return n;
+        };
+        if (kind === 'bride') {
+            el('path', { d: 'M60 18c-16 0-27 12-27 29 0 9 3 16 8 21l-6 6c-9 9-14 22-15 46h80c-1-24-6-37-15-46l-6-6c5-5 8-12 8-21 0-17-11-29-27-29z', fill: '#f7c9d9' });
+            el('path', { d: 'M60 24c-13 0-22 10-22 24 0 8 3 14 7 18l-4 5c-8 8-12 20-13 40h64c-1-20-5-32-13-40l-4-5c4-4 7-10 7-18 0-14-9-24-22-24z', fill: '#ffffff' });
+            el('circle', { cx: '60', cy: '52', r: '13', fill: '#f2b6c9' });
+            el('path', { d: 'M46 52c0-8 6-14 14-14s14 6 14 14c0 3-1 5-2 7-2-6-6-9-12-9s-10 3-12 9c-1-2-2-4-2-7z', fill: '#c98aa1' });
+            el('path', { d: 'M60 66c-6 0-10 4-10 9s4 9 10 9 10-4 10-9-4-9-10-9z', fill: '#fbe3ec' });
+        } else {
+            el('path', { d: 'M60 18c-15 0-25 11-25 27 0 8 2 14 6 19l-4 5c-9 9-14 23-15 46h76c-1-23-6-37-15-46l-4-5c4-5 6-11 6-19 0-16-10-27-25-27z', fill: '#141414' });
+            el('path', { d: 'M60 24c-12 0-20 9-20 22 0 7 2 12 5 16l-3 4c-7 8-11 20-12 38h60c-1-18-5-30-12-38l-3-4c3-4 5-9 5-16 0-13-8-22-20-22z', fill: '#232323' });
+            el('circle', { cx: '60', cy: '50', r: '12', fill: '#e8c9a8' });
+            el('path', { d: 'M47 47c0-8 5-13 13-13s13 5 13 13c0 2 0 4-1 5-2-5-6-8-12-8s-10 3-12 8c-1-1-1-3-1-5z', fill: '#101010' });
+            el('path', { d: 'M50 68l10 8 10-8 4 6-14 12-14-12z', fill: '#ffe000' });
+            el('path', { d: 'M60 76l3 5h-6z', fill: '#141414' });
+            el('path', { d: 'M52 66h16l-2 6H54z', fill: '#ffe000' });
+        }
+        return svg;
+    }
+
+    function renderRoleGate(app) {
+        var en = lang() === 'en';
+        app.innerHTML = '';
+        var wrap = h('div', 'rolegate');
+        var topBar = h('div');
+        topBar.style.cssText = 'display:flex;justify-content:flex-end;width:100%;padding:6px 4px;';
+        var langBtn = h('button', 'btn btn-ghost btn-sm', en ? 'العربية' : 'English');
+        langBtn.type = 'button';
+        langBtn.addEventListener('click', function () { setLang(en ? 'ar' : 'en'); render(); });
+        topBar.appendChild(langBtn);
+        wrap.appendChild(topBar);
+        var inner = h('div', 'rg-inner');
+        var brand = h('div', 'rg-brand');
+        var lg = h('img');
+        lg.src = './icons/icon-512.png';
+        lg.alt = 'Lina';
+        brand.appendChild(lg);
+        brand.appendChild(h('span', '', 'Lina'));
+        inner.appendChild(brand);
+        inner.appendChild(h('h1', 'rg-title', en ? 'Who are you?' : 'إنت مين؟'));
+        inner.appendChild(h('p', 'rg-sub', en
+            ? 'Pick your side so the app opens in your colours from the first second.'
+            : 'اختار جانبك عشان التطبيق يفتح بألوانك من أول لحظة.'));
+
+        var cards = h('div', 'rg-cards');
+        cards.style.cssText = 'display:flex;gap:12px;width:100%;align-items:stretch;';
+        [['groom', en ? 'Groom' : 'عريس', en ? 'Black & yellow' : 'أسود وأصفر'],
+         ['bride', en ? 'Bride' : 'عروسة', en ? 'Soft rose' : 'وردي هادي']].forEach(function (row) {
+            var b = h('button', 'rg-card rg-' + row[0]);
+            b.type = 'button';
+            b.style.cssText = 'flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px;';
+            var art = h('span', 'rg-art');
+            art.style.cssText = 'display:block;width:100%;max-width:120px;';
+            var sv = roleArt(row[0]);
+            sv.style.cssText = 'width:100%;height:auto;display:block;';
+            art.appendChild(sv);
+            b.appendChild(art);
+            b.appendChild(h('b', '', row[1]));
+            b.appendChild(h('span', 'rg-sub2', row[2]));
+            b.addEventListener('click', function () {
+                S.settings = S.settings || {};
+                S.settings.roleChosen = true;
+                S.settings.pendingRole = row[0];
+                S.settings.theme = row[0];
+                if (S.profile) S.profile.accountType = row[0];
+                save();
+                applyTheme();
+                render();
+            });
+            cards.appendChild(b);
+        });
+        inner.appendChild(cards);
+        inner.appendChild(h('p', 'rg-note', en
+            ? 'You can change this any time from Settings.'
+            : 'تقدر تغيّرها في أي وقت من الإعدادات.'));
+        wrap.appendChild(inner);
+        app.appendChild(wrap);
+    }
+
     function renderSignIn(app, note) {
         var en = lang() === 'en';
         var card = gateShell(app, en ? 'Sign in with your name and your password.' : 'ادخل باسمك والباسورد بتاعك.');
@@ -7355,7 +7483,7 @@
                 return;
             }
             busy(go, true, en ? 'Create my account' : 'اعمل حسابي', en ? 'Creating…' : 'بنعمل الحساب…');
-            authFn({ action: 'register', name: name, phone: phone, email: email, password: password }).then(function (res) {
+            authFn({ action: 'register', name: name, phone: phone, email: email, password: password, role: roleOf() || 'groom' }).then(function (res) {
                 busy(go, false, en ? 'Create my account' : 'اعمل حسابي', en ? 'Creating…' : 'بنعمل الحساب…');
                 if (res.status === 200 && res.body && res.body.ok) {
                     try {
@@ -7412,6 +7540,13 @@
                 if (res.status === 200 && session && session.access_token) {
                     authFn({ action: 'activate', email: email }).catch(function () {});
                     storeSession(session);
+                    /* الدور والاسم بيتحفظوا على الحساب نفسه عشان يفضلوا على أي جهاز */
+                    try {
+                        S.profile = S.profile || { name: (ctx && ctx.name) || '', phone: '', city: '', accountType: roleOf() || 'groom' };
+                        if (!S.profile.accountType) S.profile.accountType = roleOf() || 'groom';
+                        save();
+                        pushProfile(authHeaders());
+                    } catch (e) { /* ignore */ }
                     reloadState();
                     return;
                 }
@@ -7599,8 +7734,12 @@
         });
     }
 
+    var gateMode = 'signin', gateCtx = null;
+
     function renderAuthGate(app, mode, ctx) {
-        mode = mode || 'signin';
+        if (!mode) { mode = gateMode; ctx = ctx || gateCtx; }
+        gateMode = mode;
+        gateCtx = ctx || null;
         if (mode === 'register') return renderRegister(app);
         if (mode === 'verify') return renderVerify(app, ctx);
         if (mode === 'forgot') return renderForgot(app);
@@ -7637,6 +7776,13 @@
         var en = lang() === 'en';
         app.innerHTML = '';
         var wrap = h('div', 'gate');
+        var topBar = h('div', 'gate-top');
+        topBar.style.cssText = 'display:flex;justify-content:flex-end;width:100%;margin-bottom:6px;';
+        var langBtn = h('button', 'btn btn-ghost btn-sm', lang() === 'en' ? 'العربية' : 'English');
+        langBtn.type = 'button';
+        langBtn.addEventListener('click', function () { setLang(lang() === 'en' ? 'ar' : 'en'); render(); });
+        topBar.appendChild(langBtn);
+        wrap.appendChild(topBar);
         var head = h('div', 'gate-brand');
         var lg = h('img', 'gate-logo');
         lg.src = './icons/icon-192.png';
