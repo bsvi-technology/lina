@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v134';
+    window.__LINA_VER__ = 'v135';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -7284,39 +7284,7 @@
 
     /* شاشة الدخول: اسم وباسورد */
     /* شاشة الدور قبل الدخول: عريس أو عروسة، والثيم بيتغيّر فورًا من غير ما يتحفظ قبل الاختيار */
-    function roleArt(kind) {
-        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('viewBox', '0 0 120 140');
-        svg.setAttribute('aria-hidden', 'true');
-        var el = function (name, attrs) {
-            var n = document.createElementNS('http://www.w3.org/2000/svg', name);
-            Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
-            svg.appendChild(n);
-            return n;
-        };
-        if (kind === 'bride') {
-            /* العروسة: طرحه وردي فاتح وفستان أبيض */
-            el('path', { d: 'M60 16c-19 0-31 14-31 34 0 12 5 21 12 26-12 8-19 24-21 52h80c-2-28-9-44-21-52 7-5 12-14 12-26 0-20-12-34-31-34z', fill: '#fde3ec' });
-            el('path', { d: 'M60 76c-20 0-31 24-33 56h66c-2-32-13-56-33-56z', fill: '#ffffff' });
-            el('path', { d: 'M60 74c-6 0-11 4-11 10s5 10 11 10 11-4 11-10-5-10-11-10z', fill: '#fbe9f0' });
-            el('circle', { cx: '60', cy: '46', r: '14', fill: '#f4d3bf' });
-            el('path', { d: 'M46 45c0-9 6-16 14-16s14 7 14 16c0 2 0 4-1 6-2-6-6-9-13-9s-11 3-13 9c-1-2-1-4-1-6z', fill: '#7d4a38' });
-            el('path', { d: 'M50 30c4-6 16-6 20 0-3-2-6-3-10-3s-7 1-10 3z', fill: '#c98aa1' });
-            el('path', { d: 'M52 84l8 8 8-8 3 5-11 12-11-12z', fill: '#f7d6e1' });
-        } else {
-            /* العريس: بدلة سودا وفيونكة أصفر */
-            el('path', { d: 'M60 76c-20 0-32 22-34 56h68c-2-34-14-56-34-56z', fill: '#262626' });
-            el('path', { d: 'M53 80l7 22 7-22z', fill: '#f4f4f4' });
-            el('path', { d: 'M52 80l8 7 8-7-8-4z', fill: '#fafafa' });
-            el('path', { d: 'M60 84l-9 6v8l9-8z', fill: '#ffe000' });
-            el('path', { d: 'M60 84l9 6v8l-9-8z', fill: '#ffe000' });
-            el('circle', { cx: '60', cy: '88', r: '2.6', fill: '#f5c400' });
-            el('circle', { cx: '60', cy: '46', r: '14', fill: '#f0cdae' });
-            el('path', { d: 'M46 45c0-9 6-16 14-16s14 7 14 16c0 2 0 4-1 6-2-6-6-9-13-9s-11 3-13 9c-1-2-1-4-1-6z', fill: '#161616' });
-            el('path', { d: 'M56 96h8l-4 6z', fill: '#ffe000' });
-        }
-        return svg;
-    }
+    /* رسم العروسة والعريس: SVG بإضاءة وتظليل، مش أشكال مسطّحة */
 
     function renderRoleGate(app) {
         var en = lang() === 'en';
@@ -7324,40 +7292,43 @@
         var wrap = h('div', 'rolegate');
         wrap.style.position = 'relative';
         var topBar = h('div');
-        topBar.style.cssText = 'position:absolute;top:14px;inset-inline-end:14px;display:flex;justify-content:flex-end;';
+        topBar.style.cssText = 'position:absolute;top:14px;inset-inline-end:14px;display:flex;justify-content:flex-end;z-index:3;';
         var langBtn = h('button', 'btn btn-ghost btn-sm', en ? 'العربية' : 'English');
         langBtn.type = 'button';
         langBtn.addEventListener('click', function () { setLang(en ? 'ar' : 'en'); render(); });
         topBar.appendChild(langBtn);
         wrap.appendChild(topBar);
+
         var inner = h('div', 'rg-inner');
-        var brand = h('div', 'rg-brand');
-        var lg = h('img');
-        lg.src = './icons/icon-512.png';
-        lg.alt = 'Lina';
-        brand.appendChild(lg);
-        brand.appendChild(h('span', '', 'Lina'));
-        inner.appendChild(brand);
-        inner.appendChild(h('h1', 'rg-title', en ? 'Who are you?' : 'إنت مين؟'));
-        inner.appendChild(h('p', 'rg-sub', en
-            ? 'Pick your side so the app opens in your colours from the first second.'
-            : 'اختار جانبك عشان التطبيق يفتح بألوانك من أول لحظة.'));
+        inner.style.cssText = 'width:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;align-items:center;text-align:center;';
+
+        /* صورة العروسة والعريس من ملفه هو، بجودة عالية */
+        var art = h('img', 'rg-hero');
+        art.src = './icons/splash-hero.png';
+        art.alt = '';
+        art.style.cssText = 'display:block;width:100%;max-width:290px;height:auto;margin:6px auto 2px;border-radius:26px;';
+        inner.appendChild(art);
+
+        inner.appendChild(h('p', 'rg-line', en
+            ? 'We are a long road together, not just a wedding.'
+            : 'احنا رحلة طويلة مش مجرد جوازة ❤️')).style.cssText = 'margin:12px 0 2px;font-size:16px;line-height:1.6;';
+        inner.appendChild(h('div', 'rg-appname', 'Lina')).style.cssText = 'font-size:17px;letter-spacing:.06em;opacity:.8;margin-bottom:16px;font-weight:700;';
 
         var cards = h('div', 'rg-cards');
-        cards.style.cssText = 'display:flex;gap:12px;width:100%;align-items:stretch;';
-        [['groom', en ? 'Groom' : 'عريس', en ? 'Black & yellow' : 'أسود وأصفر'],
-         ['bride', en ? 'Bride' : 'عروسة', en ? 'Soft rose' : 'وردي هادي']].forEach(function (row) {
+        cards.style.cssText = 'display:flex;gap:12px;width:100%;max-width:520px;margin:0 auto;align-items:stretch;justify-content:center;';
+        [['groom', en ? 'Groom' : 'عريس', en ? 'My guy, my mate' : 'يا صاحبي، يا زميلي', 'right'],
+         ['bride', en ? 'Bride' : 'عروسة', en ? 'Hey beautiful, my love' : 'يا قمراية، يا عمري، يا سكرة', 'left']].forEach(function (row) {
             var b = h('button', 'rg-card rg-' + row[0]);
             b.type = 'button';
-            b.style.cssText = 'flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px;';
-            var art = h('span', 'rg-art');
-            art.style.cssText = 'display:block;width:100%;max-width:150px;';
-            var sv = roleArt(row[0]);
-            sv.style.cssText = 'width:100%;height:auto;display:block;';
-            art.appendChild(sv);
-            b.appendChild(art);
-            b.appendChild(h('b', '', row[1]));
-            b.appendChild(h('span', 'rg-sub2', row[2]));
+            b.style.cssText = 'flex:1 1 0;max-width:250px;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;border-radius:24px;overflow:hidden;';
+            var win = h('span', 'rg-win');
+            win.style.cssText = 'display:block;width:100%;aspect-ratio:1/1;background-image:url(\'./icons/splash-hero.png\');background-size:250% auto;background-position:' + (row[3] === 'left' ? '2% 14%' : '98% 14%') + ';background-repeat:no-repeat;';
+            b.appendChild(win);
+            var txt = h('span', 'rg-txt');
+            txt.style.cssText = 'display:flex;flex-direction:column;gap:2px;padding:10px 8px 14px;';
+            txt.appendChild(h('b', '', row[1])).style.cssText = 'font-size:17px;';
+            txt.appendChild(h('span', 'rg-sub2', row[2])).style.cssText = 'font-size:12.5px;opacity:.8;line-height:1.5;';
+            b.appendChild(txt);
             b.addEventListener('click', function () {
                 S.settings = S.settings || {};
                 S.settings.roleChosen = true;
@@ -7371,12 +7342,31 @@
             cards.appendChild(b);
         });
         inner.appendChild(cards);
-        inner.appendChild(h('p', 'rg-note', en
-            ? 'You can change this any time from Settings.'
-            : 'تقدر تغيّرها في أي وقت من الإعدادات.'));
+
+        /* التاجر بعيد عن اختيار العروسين، صغير على الجناب */
+        var merch = h('button', 'btn btn-ghost btn-sm', en ? "I'm a merchant" : 'أنا تاجر');
+        merch.type = 'button';
+        merch.style.cssText = 'margin-top:16px;align-self:flex-end;font-size:12.5px;opacity:.7;padding:6px 10px;';
+        merch.addEventListener('click', function () {
+            S.settings = S.settings || {};
+            S.settings.roleChosen = true;
+            S.settings.pendingRole = 'merchant';
+            S.settings.theme = 'merchant';
+            if (S.profile) S.profile.accountType = 'merchant';
+            save();
+            applyTheme();
+            render();
+        });
+        inner.appendChild(merch);
+
         wrap.appendChild(inner);
         app.appendChild(wrap);
     }
+
+    /* شاشة الدخول: اسم وباسورد */
+    /* شاشة الدور قبل الدخول: عريس أو عروسة، والثيم بيتغيّر فورًا من غير ما يتحفظ قبل الاختيار */
+    /* رسم العروسة والعريس: SVG بإضاءة وتظليل، مش أشكال مسطّحة */
+
 
     function renderSignIn(app, note) {
         var en = lang() === 'en';
