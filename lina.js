@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v172';
+    window.__LINA_VER__ = 'v173';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -2357,6 +2357,85 @@
         return base;
     }
 
+    /* قراءة صورة شهادة الضمان: Tesseract.js بيشتغل جوه المتصفح، من غير مفتاح ولا سيرفر،
+       والصورة بتتعالج على جهاز المستخدم. النتيجة تعبئة أولية بس، والمستخدم بيراجع ويعدّل. */
+    var TESS_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+
+    function ocrImage(dataUrl) {
+        return loadScriptOnce(TESS_CDN)
+            .then(function () {
+                if (!window.Tesseract) throw new Error('no-tesseract');
+                return window.Tesseract.createWorker('ara+eng', 1, { logger: function () { } });
+            })
+            .then(function (worker) {
+                return worker.recognize(dataUrl).then(function (res) {
+                    try { worker.terminate(); } catch (e) { /* ignore */ }
+                    return (res && res.data && res.data.text) || '';
+                }, function (err) {
+                    try { worker.terminate(); } catch (e) { /* ignore */ }
+                    throw err;
+                });
+            });
+    }
+
+    /* استخراج أولي من نص الشهادة: تواريخ، رقم بوليصة، خط ساخن، مورد، وباقي السطور كملاحظات */
+    function parseWarrantyText(raw) {
+        var out = { boughtOn: '', policy: '', hotline: '', provider: '', notes: '' };
+        var t = String(raw || '').replace(/[\u200e\u200f\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!t) return out;
+
+        /* أول تاريخ في الشهادة = تاريخ الشراء */
+        var dates = [];
+        var m;
+        var dmy = /(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/g;
+        while ((m = dmy.exec(t))) {
+            var y = Number(m[3]);
+            if (y < 100) y += 2000;
+            if (y >= 2000 && y <= 2100 && Number(m[2]) >= 1 && Number(m[2]) <= 12 && Number(m[1]) >= 1 && Number(m[1]) <= 31) {
+                dates.push(y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2));
+            }
+        }
+        var isoRe = /(20\d{2})-(\d{2})-(\d{2})/g;
+        while ((m = isoRe.exec(t))) dates.push(m[0]);
+        if (dates.length) out.boughtOn = dates.slice().sort()[0];
+
+        /* رقم البوليصة: كلمة دالة وبعدها كود، أو كود شكله POL-1234 */
+        var pol = /(POL[\-\/ ]?\d{3,15})/i.exec(t) ||
+            /(?:بوليصة|بوليصه|policy|police)[^A-Za-z0-9\u0600-\u06FF]{0,12}([A-Za-z0-9\-\/]{3,20})/i.exec(t);
+        if (pol) out.policy = pol[1].replace(/\s+/g, '');
+
+        /* الخط الساخن: أرقام بعد كلمة دالة (ممكن تكون قصيرة زي 19999) */
+        var hot = /(?:خط\s*ساخن|الخط\s*الساخن|hotline|helpline|tel|هاتف|تليفون)[^0-9+]{0,15}((?:\+?20)?[0-9][0-9\s\-]{3,15})/i.exec(t);
+        if (hot) out.hotline = hot[1].replace(/[\s-]/g, '');
+        if (!out.hotline) {
+            var anyPhone = /(\+?20[\s-]?)?0?1[0-2][\s-]?\d{3,4}[\s-]?\d{4}/.exec(t);
+            if (anyPhone) out.hotline = anyPhone[0].replace(/[\s-]/g, '');
+        }
+
+        /* المورد: بعد كلمة المورد/التوكيل/الشركة، وإلا أول سطر فيه حروف ومفيهوش أرقام طويلة */
+        var provM = /(?:المورد|التاجر|الوكيل|توكيل|الشركة|supplier|vendor|agent|dealer|company)\s*[:\-]?\s*([^\n]{3,60})/i.exec(t);
+        if (provM) {
+            out.provider = provM[1].replace(/\s+(purchase|date|warranty|policy|hotline|tel|address)\b.*$/i, '').trim();
+        }
+        if (!out.provider) {
+            var lines0 = String(raw || '').split(/[\n]/).map(function (x) { return x.trim(); }).filter(Boolean);
+            out.provider = (lines0.filter(function (ln) {
+                return ln.length >= 4 && ln.length <= 60 && !/\d{4}/.test(ln) &&
+                    !/ضمان|تاريخ|خط ساخن|ملاحظات|warranty|date|hotline|notes|certificate/i.test(ln);
+            })[0] || '');
+        }
+
+        /* الملاحظات: باقي النص من غير السطور اللي اتاخدت */
+        var used = [out.provider, out.policy, out.hotline, out.boughtOn].filter(Boolean);
+        out.notes = String(raw || '')
+            .split(/[\n\u2022|]/).map(function (x) { return x.trim(); }).filter(function (ln) {
+                if (!ln || ln.length < 3) return false;
+                if (/^(WARRANTY CERTIFICATE|شهادة ضمان)$/i.test(ln)) return false;
+                return !used.some(function (u) { return u && ln.indexOf(u) > -1; });
+            }).join(' · ').slice(0, 300);
+        return out;
+    }
+
     /* شيت إضافة/تعديل ضمان: المورد، تاريخ الشراء، المدة، رقم البوليصة، الخط الساخن، ملاحظات، صورة الضمان */
     function openWarrantySheet(id) {
         var en = lang() === 'en';
@@ -2370,7 +2449,17 @@
             var provider = textInput(en ? 'Supplier / shop' : 'المورد / المحل', 'text', '');
             provider.input.value = draft.provider || '';
             body.appendChild(provider.wrap);
-            /* تاريخ الشراء لسه مش بيتحفظ صح (شغال عليه) — مابنعرضش خانة بتضيّع القيمة */
+            /* تاريخ الشراء: خانة واحدة بسيطة يوم/شهر/سنة، ومقبولة كمان بالصيغة 2026-11-20 */
+            var dateWrap = h('div', 'field');
+            dateWrap.appendChild(h('div', 'label', en ? 'Purchase date (dd/mm/yyyy)' : 'تاريخ الشراء (يوم/شهر/سنة)'));
+            var boughtInput = h('input', 'input');
+            boughtInput.type = 'text';
+            boughtInput.placeholder = 'dd/mm/yyyy';
+            boughtInput.setAttribute('inputmode', 'numeric');
+            boughtInput.setAttribute('dir', 'ltr');
+            boughtInput.value = draft.boughtOn ? isoToDMY(draft.boughtOn) : '';
+            dateWrap.appendChild(boughtInput);
+            body.appendChild(dateWrap);
             var years = textInput(en ? 'Warranty length (years)' : 'مدة الضمان (سنين)', 'number', '1');
             years.input.value = draft.years || '';
             body.appendChild(years.wrap);
@@ -2384,6 +2473,7 @@
             notes.input.value = draft.notes || '';
             body.appendChild(notes.wrap);
 
+            var ocrBtn = null;
             var photoWrap = h('div', 'field');
             photoWrap.appendChild(h('div', 'label', en ? 'Warranty photo' : 'صورة الضمان'));
             var photoRow = h('div', 'row row-wrap');
@@ -2407,6 +2497,7 @@
                     thumb = h('img', 'idthumb');
                     thumb.src = dataUrl;
                     photoRow.insertBefore(thumb, photoRow.firstChild);
+                    if (ocrBtn) ocrBtn.disabled = false;
                     toast(t('saved'));
                 });
             });
@@ -2416,6 +2507,42 @@
             photoWrap.appendChild(photoRow);
             body.appendChild(photoWrap);
 
+            /* اقرأ صورة الضمان: تعبئة أولية من الصورة، والمستخدم بيراجع ويعدّل قبل الحفظ */
+            ocrBtn = h('button', 'btn btn-soft btn-sm', en ? 'Read the warranty photo' : 'اقرأ صورة الضمان');
+            ocrBtn.type = 'button';
+            ocrBtn.disabled = !draft.photo;
+            var ocrNote = h('div', 'tiny', '');
+            ocrBtn.addEventListener('click', function () {
+                if (!draft.photo) {
+                    toast(en ? 'Upload the photo first.' : 'ارفع صورة الضمان الأول.');
+                    return;
+                }
+                var lbl = ocrBtn.textContent;
+                ocrBtn.disabled = true;
+                ocrBtn.textContent = en ? 'Reading the photo…' : 'بقرا الصورة…';
+                ocrNote.textContent = '';
+                ocrImage(draft.photo).then(function (text) {
+                    var got = parseWarrantyText(text);
+                    var any = false;
+                    if (got.provider && !provider.input.value.trim()) { provider.input.value = got.provider; any = true; }
+                    if (got.policy) { policy.input.value = got.policy; any = true; }
+                    if (got.hotline) { hotline.input.value = got.hotline; any = true; }
+                    if (got.notes && !notes.input.value.trim()) { notes.input.value = got.notes; any = true; }
+                    if (got.boughtOn) { boughtInput.value = isoToDMY(got.boughtOn); any = true; }
+                    ocrNote.textContent = any
+                        ? (en ? 'Filled from the photo. Check every line and correct it before saving.' : 'اتعبّت من الصورة. راجع كل سطر وصححه قبل الحفظ.')
+                        : (en ? 'Nothing clear came out of the photo. Fill it yourself.' : 'مفيش حاجة واضحة طلعت من الصورة. اكتب البيانات بنفسك.');
+                    ocrBtn.disabled = false;
+                    ocrBtn.textContent = lbl;
+                }, function () {
+                    ocrNote.textContent = en ? 'Could not read the photo. Fill it yourself.' : 'مش عارفين نقرا الصورة. اكتب البيانات بنفسك.';
+                    ocrBtn.disabled = false;
+                    ocrBtn.textContent = lbl;
+                });
+            });
+            body.appendChild(ocrBtn);
+            body.appendChild(ocrNote);
+
             var saveB = h('button', 'btn btn-wide', en ? 'Save warranty' : 'حفظ الضمان');
             saveB.type = 'button';
             saveB.addEventListener('click', function () {
@@ -2424,6 +2551,7 @@
                 draft.policy = policy.input.value.trim();
                 draft.hotline = hotline.input.value.trim();
                 draft.notes = notes.input.value.trim();
+                draft.boughtOn = dmyToISO(boughtInput.value) || (/^\d{4}-\d{2}-\d{2}$/.test(boughtInput.value.trim()) ? boughtInput.value.trim() : '');
                 if (!draft.provider && !draft.policy && !draft.photo) {
                     toast(en ? 'Write the supplier or the policy number first.' : 'اكتب المورد أو رقم البوليصة الأول.');
                     return;
