@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    window.__LINA_VER__ = 'v131';
+    window.__LINA_VER__ = 'v132';
     var SUPABASE_URL = 'https://avscreodkuvxhujsynmr.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_sQX40u4OcPvBwTkOqsFeuQ_E5Y14SeZ';
     var ADMIN_EMAIL = 'bassemmoustafa44@gmail.com';
@@ -7653,6 +7653,7 @@
             var card = h('div', 'card stack');
             card.appendChild(h('p', 'muted', en ? 'Owner sign-in. This page is not for app accounts.' : 'دخول المالك. الصفحة دي مش لحسابات التطبيق.'));
             var em = textInput(en ? 'Email' : 'الإيميل', 'email', 'admin@lina.app');
+            em.input.value = 'admin@lina.app';
             em.input.setAttribute('autocomplete', 'username');
             card.appendChild(em.wrap);
             var pw = textInput(en ? 'Password' : 'الباسورد', 'password', '');
